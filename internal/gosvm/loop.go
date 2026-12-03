@@ -19,7 +19,7 @@ func loop(input loopInput) error {
 	sched = gosched.NewEisenhowerScheduler(gosched.NewBfsEisenhower[*ExecutionContext]())
 	sched = gosched.NewLimitedScheduler(limit, sched)
 
-	start := NewExecutionContext(InterpreterArgs{
+	start := Entrypoint(InterpreterArgs{
 		Entry:    input.Function.Entry(),
 		Z3:       gosmt.NewZ3(),
 		PrintSMT: input.PrintSMT,

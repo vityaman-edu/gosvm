@@ -2,7 +2,6 @@ package gosvm
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 
 	"github.com/ebukreev/go-z3/z3"
@@ -11,37 +10,17 @@ import (
 	"golang.org/x/tools/go/ssa"
 )
 
-type ProgramCounter struct {
-	Block      BlockEntry
-	InstrIndex int
-}
-
-//nolint:govet // do not really care
-type ExecutionContext struct {
-	Caller        *ExecutionContext
-	PC            ProgramCounter
-	Locals        map[ssa.Value]z3.Value
-	PathCondition z3.Bool
-	Z3            *gosmt.Z3
-	PrintSMT      bool
-}
-
 type InterpreterArgs struct {
 	Entry    *ssa.BasicBlock
 	Z3       *gosmt.Z3
 	PrintSMT bool
 }
 
-type BlockEntry struct {
-	Pred *ssa.BasicBlock
-	This *ssa.BasicBlock
-}
-
-func NewExecutionContext(args InterpreterArgs) ExecutionContext {
+func Entrypoint(args InterpreterArgs) ExecutionContext {
 	return ExecutionContext{
 		Caller: nil,
 		PC: ProgramCounter{
-			Block:      BlockEntry{Pred: nil, This: args.Entry},
+			Block:      Block{Pred: nil, This: args.Entry},
 			InstrIndex: 0,
 		},
 		Locals:        make(map[ssa.Value]z3.Value),
@@ -49,31 +28,6 @@ func NewExecutionContext(args InterpreterArgs) ExecutionContext {
 		Z3:            args.Z3,
 		PrintSMT:      args.PrintSMT,
 	}
-}
-
-func (ctx *ExecutionContext) Clone() ExecutionContext {
-	return ExecutionContext{
-		Caller:        ctx.Caller,
-		PC:            ctx.PC,
-		Locals:        maps.Clone(ctx.Locals),
-		PathCondition: ctx.PathCondition,
-		Z3:            ctx.Z3,
-		PrintSMT:      ctx.PrintSMT,
-	}
-}
-
-func (ctx *ExecutionContext) ShallowClone() ExecutionContext {
-	return *ctx
-}
-
-func (pc *ProgramCounter) GoTo(this *ssa.BasicBlock) {
-	pc.Block = BlockEntry{Pred: pc.Block.This, This: this}
-	pc.InstrIndex = 0
-}
-
-//nolint:ireturn // no other way
-func (pc *ProgramCounter) Instr() ssa.Instruction {
-	return pc.Block.This.Instrs[pc.InstrIndex]
 }
 
 func (ctx *ExecutionContext) Interpret() ([]ExecutionContext, error) {
@@ -86,13 +40,13 @@ func (ctx *ExecutionContext) Interpret() ([]ExecutionContext, error) {
 	body := block.Instrs[first:last]
 	terminator := block.Instrs[last]
 
-	ctx.logf("SSA: enter %s with path %s", block.String(), ctx.PathCondition.String())
+	ctx.Logf("SSA: enter %s with path %s", block.String(), ctx.PathCondition.String())
 
 	for _, instr := range body {
 		if value, ok := instr.(ssa.Value); ok {
-			ctx.logf("SSA: %s = %s", value.Name(), instr.String())
+			ctx.Logf("SSA: %s = %s", value.Name(), instr.String())
 		} else {
-			ctx.logf("SSA: %s", instr.String())
+			ctx.Logf("SSA: %s", instr.String())
 		}
 
 		switch instr := instr.(type) {
@@ -210,7 +164,7 @@ func (ctx *ExecutionContext) interpretBody(instr ssa.Instruction) ([]ExecutionCo
 }
 
 func (ctx *ExecutionContext) interpretTerminator(instr ssa.Instruction) ([]ExecutionContext, error) {
-	ctx.logf("SSA: %s", instr.String())
+	ctx.Logf("SSA: %s", instr.String())
 
 	switch instr := instr.(type) {
 	case *ssa.If:
@@ -252,7 +206,7 @@ func (ctx *ExecutionContext) interpretCall(instr *ssa.Call) ([]ExecutionContext,
 		return nil, gossa.Errorf("Call arguments count mismatch, expected %s, got %s", instr.Pos(), len(params), len(args))
 	}
 
-	ctx.logf("Calling %s", callee.Name())
+	ctx.Logf("Calling %s", callee.Name())
 
 	for index := range args {
 		param, arg := params[index], args[index]
@@ -263,7 +217,7 @@ func (ctx *ExecutionContext) interpretCall(instr *ssa.Call) ([]ExecutionContext,
 		}
 
 		frame.Locals[param] = argV
-		ctx.logf("Calling arg %s (%d): (%p) <- %s", param.Name(), index, param, arg)
+		ctx.Logf("Calling arg %s (%d): (%p) <- %s", param.Name(), index, param, arg)
 	}
 
 	return []ExecutionContext{frame}, nil
@@ -411,7 +365,7 @@ func (ctx *ExecutionContext) store(ssaV ssa.Value, z3V z3.Value) {
 	locals := ctx.Locals
 	z3V = ctx.Z3.Simplify(z3V)
 	locals[ssaV] = z3V
-	ctx.logf("SMT: %s <- %s", ssaV.Name(), z3V.String())
+	ctx.Logf("SMT: %s <- %s", ssaV.Name(), z3V.String())
 }
 
 func (ctx *ExecutionContext) interpretIf(instr *ssa.If) ([]ExecutionContext, error) {
@@ -475,20 +429,11 @@ func (ctx *ExecutionContext) interpretReturn(instr *ssa.Return) ([]ExecutionCont
 			return nil, err
 		}
 
-		ctx.logf("Return: (%p) <- %s", callee, smtV.String())
+		ctx.Logf("Return: (%p) <- %s", callee, smtV.String())
 		caller.Locals[callee] = smtV
 	}
 
 	caller.PC.InstrIndex++
 
 	return []ExecutionContext{*caller}, nil
-}
-
-func (ctx *ExecutionContext) logf(format string, args ...any) {
-	if !ctx.PrintSMT {
-		return
-	}
-
-	block := ctx.PC.Block.This
-	gossa.Logf(block.Parent().Name()+":"+block.String()+": "+format, args...)
 }
