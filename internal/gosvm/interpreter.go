@@ -51,17 +51,13 @@ func (ctx *ExecutionContext) Interpret() ([]ExecutionContext, error) {
 
 		switch instr := instr.(type) {
 		case *ssa.Phi:
-			if edgeIndex == -1 {
-				return nil, gossa.Errorf("expected edgeIndex for Phi, got none", instr.Pos())
-			}
-
 			err := ctx.interpretPhi(instr, edgeIndex)
 			if err != nil {
 				return nil, err
 			}
 
 		default:
-			nxt, err := ctx.interpretBody(instr)
+			nxt, err := ctx.interpretInstr(instr)
 			if err != nil {
 				return nil, err
 			}
@@ -74,10 +70,16 @@ func (ctx *ExecutionContext) Interpret() ([]ExecutionContext, error) {
 		ctx.PC.InstrIndex++
 	}
 
-	return ctx.interpretTerminator(terminator)
+	ctx.Logf("SSA: %s", terminator.String())
+
+	return ctx.interpretInstr(terminator)
 }
 
 func (ctx *ExecutionContext) interpretPhi(instr *ssa.Phi, edgeIndex int) error {
+	if edgeIndex == -1 {
+		return gossa.Errorf("expected edgeIndex for Phi, got none", instr.Pos())
+	}
+
 	target := instr
 	source := instr.Edges[edgeIndex]
 
@@ -92,7 +94,7 @@ func (ctx *ExecutionContext) interpretPhi(instr *ssa.Phi, edgeIndex int) error {
 }
 
 //nolint:cyclop,gocyclo,funlen // Each SSA instruction type dispatches to its own handler.
-func (ctx *ExecutionContext) interpretBody(instr ssa.Instruction) ([]ExecutionContext, error) {
+func (ctx *ExecutionContext) interpretInstr(instr ssa.Instruction) ([]ExecutionContext, error) {
 	switch instr := instr.(type) {
 	case *ssa.Alloc:
 		return ctx.interpretAlloc(instr)
@@ -158,15 +160,6 @@ func (ctx *ExecutionContext) interpretBody(instr ssa.Instruction) ([]ExecutionCo
 		return ctx.interpretTypeAssert(instr)
 	case *ssa.UnOp:
 		return ctx.interpretUnOp(instr)
-	default:
-		return nil, gossa.Errorf("unsupported SSA instruction type %T", instr.Pos(), instr)
-	}
-}
-
-func (ctx *ExecutionContext) interpretTerminator(instr ssa.Instruction) ([]ExecutionContext, error) {
-	ctx.Logf("SSA: %s", instr.String())
-
-	switch instr := instr.(type) {
 	case *ssa.If:
 		return ctx.interpretIf(instr)
 	case *ssa.Jump:
@@ -176,7 +169,7 @@ func (ctx *ExecutionContext) interpretTerminator(instr ssa.Instruction) ([]Execu
 	case *ssa.Return:
 		return ctx.interpretReturn(instr)
 	default:
-		return nil, gossa.Errorf("unsupported SSA terminator type %T", instr.Pos(), instr)
+		return nil, gossa.Errorf("unsupported SSA instruction type %T", instr.Pos(), instr)
 	}
 }
 
@@ -206,8 +199,6 @@ func (ctx *ExecutionContext) interpretCall(instr *ssa.Call) ([]ExecutionContext,
 		return nil, gossa.Errorf("Call arguments count mismatch, expected %s, got %s", instr.Pos(), len(params), len(args))
 	}
 
-	ctx.Logf("Calling %s", callee.Name())
-
 	for index := range args {
 		param, arg := params[index], args[index]
 
@@ -216,8 +207,7 @@ func (ctx *ExecutionContext) interpretCall(instr *ssa.Call) ([]ExecutionContext,
 			return nil, err
 		}
 
-		frame.Locals[param] = argV
-		ctx.Logf("Calling arg %s (%d): (%p) <- %s", param.Name(), index, param, arg)
+		frame.store(param, argV)
 	}
 
 	return []ExecutionContext{frame}, nil
@@ -429,8 +419,7 @@ func (ctx *ExecutionContext) interpretReturn(instr *ssa.Return) ([]ExecutionCont
 			return nil, err
 		}
 
-		ctx.Logf("Return: (%p) <- %s", callee, smtV.String())
-		caller.Locals[callee] = smtV
+		caller.store(callee, smtV)
 	}
 
 	caller.PC.InstrIndex++
