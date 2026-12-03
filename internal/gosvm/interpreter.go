@@ -11,14 +11,19 @@ import (
 	"golang.org/x/tools/go/ssa"
 )
 
-type ExecutionContext struct {
+type ProgramCounter struct {
 	Block      BlockEntry
-	Parent     *ExecutionContext
-	Locals     map[ssa.Value]z3.Value
-	Z3         *gosmt.Z3
-	Path       z3.Bool
 	InstrIndex int
-	PrintSMT   bool
+}
+
+//nolint:govet // do not really care
+type ExecutionContext struct {
+	Caller        *ExecutionContext
+	PC            ProgramCounter
+	Locals        map[ssa.Value]z3.Value
+	PathCondition z3.Bool
+	Z3            *gosmt.Z3
+	PrintSMT      bool
 }
 
 type InterpreterArgs struct {
@@ -34,47 +39,48 @@ type BlockEntry struct {
 
 func NewExecutionContext(args InterpreterArgs) ExecutionContext {
 	return ExecutionContext{
-		InstrIndex: 0,
-		Block:      BlockEntry{Pred: nil, This: args.Entry},
-		Locals:     make(map[ssa.Value]z3.Value),
-		Path:       args.Z3.Bool(true),
-		Parent:     nil,
-		Z3:         args.Z3,
-		PrintSMT:   args.PrintSMT,
+		Caller: nil,
+		PC: ProgramCounter{
+			Block:      BlockEntry{Pred: nil, This: args.Entry},
+			InstrIndex: 0,
+		},
+		Locals:        make(map[ssa.Value]z3.Value),
+		PathCondition: args.Z3.Bool(true),
+		Z3:            args.Z3,
+		PrintSMT:      args.PrintSMT,
 	}
 }
 
 func (ctx *ExecutionContext) Clone() ExecutionContext {
 	return ExecutionContext{
-		InstrIndex: ctx.InstrIndex,
-		Block:      ctx.Block,
-		Locals:     maps.Clone(ctx.Locals),
-		Path:       ctx.Path,
-		Parent:     ctx.Parent,
-		Z3:         ctx.Z3,
-		PrintSMT:   ctx.PrintSMT,
+		Caller:        ctx.Caller,
+		PC:            ctx.PC,
+		Locals:        maps.Clone(ctx.Locals),
+		PathCondition: ctx.PathCondition,
+		Z3:            ctx.Z3,
+		PrintSMT:      ctx.PrintSMT,
 	}
 }
 
-func (ctx *ExecutionContext) GoTo(this *ssa.BasicBlock) {
-	ctx.Block = BlockEntry{Pred: ctx.Block.This, This: this}
-	ctx.InstrIndex = 0
+func (pc *ProgramCounter) GoTo(this *ssa.BasicBlock) {
+	pc.Block = BlockEntry{Pred: pc.Block.This, This: this}
+	pc.InstrIndex = 0
 }
 
 func (ctx *ExecutionContext) Interpret() ([]ExecutionContext, error) {
-	block := ctx.Block.This
-	edgeIndex := slices.Index(block.Preds, ctx.Block.Pred)
+	block := ctx.PC.Block.This
+	edgeIndex := slices.Index(block.Preds, ctx.PC.Block.Pred)
 
-	first := ctx.InstrIndex
+	first := ctx.PC.InstrIndex
 	last := len(block.Instrs) - 1
 
 	body := block.Instrs[first:last]
 	terminator := block.Instrs[last]
 
-	ctx.logf("SSA: enter %s with path %s", block.String(), ctx.Path.String())
+	ctx.logf("SSA: enter %s with path %s", block.String(), ctx.PathCondition.String())
 
 	for _, instr := range body {
-		ctx.InstrIndex++
+		ctx.PC.InstrIndex++
 
 		if value, ok := instr.(ssa.Value); ok {
 			ctx.logf("SSA: %s = %s", value.Name(), instr.String())
@@ -375,24 +381,24 @@ func (ctx *ExecutionContext) interpretIf(instruction *ssa.If) ([]ExecutionContex
 		return nil, gossa.Errorf("expected Bool If condition, got %s", instruction.Pos(), cond.Sort())
 	}
 
-	succs := ctx.Block.This.Succs
+	succs := ctx.PC.Block.This.Succs
 
 	brThen := ctx.Clone()
-	brThen.Path = ctx.Z3.Simplify(brThen.Path.And(cond))
-	brThen.GoTo(succs[0])
+	brThen.PathCondition = ctx.Z3.Simplify(brThen.PathCondition.And(cond))
+	brThen.PC.GoTo(succs[0])
 
 	brElse := ctx.Clone()
-	brElse.Path = ctx.Z3.Simplify(brElse.Path.And(cond.Not()))
-	brElse.GoTo(succs[1])
+	brElse.PathCondition = ctx.Z3.Simplify(brElse.PathCondition.And(cond.Not()))
+	brElse.PC.GoTo(succs[1])
 
 	return []ExecutionContext{brThen, brElse}, nil
 }
 
 func (ctx *ExecutionContext) interpretJump(_ *ssa.Jump) ([]ExecutionContext, error) {
-	succs := ctx.Block.This.Succs
+	succs := ctx.PC.Block.This.Succs
 
 	then := ctx.Clone()
-	then.GoTo(succs[0])
+	then.PC.GoTo(succs[0])
 
 	return []ExecutionContext{then}, nil
 }
@@ -410,5 +416,5 @@ func (ctx *ExecutionContext) logf(format string, a ...any) {
 		return
 	}
 
-	gossa.Logf(ctx.Block.This.String()+": "+format, a...)
+	gossa.Logf(ctx.PC.Block.This.String()+": "+format, a...)
 }
