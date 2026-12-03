@@ -3,6 +3,8 @@ package gossa
 import (
 	"fmt"
 	"go/token"
+
+	"golang.org/x/tools/go/ssa"
 )
 
 type CompactError struct {
@@ -24,6 +26,10 @@ func Errorf(format string, p token.Pos, a ...any) *CompactError {
 		Message: fmt.Sprintf(format, a...),
 		Pos:     p,
 	}
+}
+
+func ErrorVf(format string, p ssa.Value, a ...any) *CompactError {
+	return Errorf("(%p) "+format, p.Pos(), append([]any{p}, a...)...)
 }
 
 func (e *CompactError) Expand(f *token.FileSet) *Error {

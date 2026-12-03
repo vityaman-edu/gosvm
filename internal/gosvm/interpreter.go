@@ -71,6 +71,7 @@ func (pc *ProgramCounter) GoTo(this *ssa.BasicBlock) {
 	pc.InstrIndex = 0
 }
 
+//nolint:ireturn // no other way
 func (pc *ProgramCounter) Instr() ssa.Instruction {
 	return pc.Block.This.Instrs[pc.InstrIndex]
 }
@@ -88,8 +89,6 @@ func (ctx *ExecutionContext) Interpret() ([]ExecutionContext, error) {
 	ctx.logf("SSA: enter %s with path %s", block.String(), ctx.PathCondition.String())
 
 	for _, instr := range body {
-		ctx.PC.InstrIndex++
-
 		if value, ok := instr.(ssa.Value); ok {
 			ctx.logf("SSA: %s = %s", value.Name(), instr.String())
 		} else {
@@ -117,6 +116,8 @@ func (ctx *ExecutionContext) Interpret() ([]ExecutionContext, error) {
 				return nxt, nil
 			}
 		}
+
+		ctx.PC.InstrIndex++
 	}
 
 	return ctx.interpretTerminator(terminator)
@@ -242,6 +243,7 @@ func (ctx *ExecutionContext) interpretCall(instr *ssa.Call) ([]ExecutionContext,
 	frame := ctx.ShallowClone()
 	frame.Caller = ctx
 	frame.Locals = make(map[ssa.Value]z3.Value)
+	frame.PC.GoTo(gossa.Function{Go: callee}.Entry())
 
 	params := callee.Params
 	args := instr.Call.Args
@@ -250,9 +252,18 @@ func (ctx *ExecutionContext) interpretCall(instr *ssa.Call) ([]ExecutionContext,
 		return nil, gossa.Errorf("Call arguments count mismatch, expected %s, got %s", instr.Pos(), len(params), len(args))
 	}
 
-	for i := range len(args) {
-		param, arg := params[i], args[i]
-		frame.Locals[param] = ctx.Locals[arg]
+	ctx.logf("Calling %s", callee.Name())
+
+	for index := range args {
+		param, arg := params[index], args[index]
+
+		argV, err := ctx.translateValue(arg)
+		if err != nil {
+			return nil, err
+		}
+
+		frame.Locals[param] = argV
+		ctx.logf("Calling arg %s (%d): (%p) <- %s", param.Name(), index, param, arg)
 	}
 
 	return []ExecutionContext{frame}, nil
@@ -443,22 +454,41 @@ func (ctx *ExecutionContext) interpretPanic(instr *ssa.Panic) ([]ExecutionContex
 func (ctx *ExecutionContext) interpretReturn(instr *ssa.Return) ([]ExecutionContext, error) {
 	caller := ctx.Caller
 
+	if caller == nil {
+		return nil, nil
+	}
+
 	callee, ok := caller.PC.Instr().(*ssa.Call)
 	if !ok {
 		return nil, gossa.Errorf("Return not to callee: wtf?!", instr.Pos())
 	}
 
-	caller.PC.InstrIndex += 1
+	if 1 < len(instr.Results) {
+		return nil, gossa.Errorf("Multiple return values are not supported", instr.Pos())
+	}
 
-	callee.res // ???
+	if len(instr.Results) == 1 {
+		ssaV := instr.Results[0]
+
+		smtV, err := ctx.translateValue(ssaV)
+		if err != nil {
+			return nil, err
+		}
+
+		ctx.logf("Return: (%p) <- %s", callee, smtV.String())
+		caller.Locals[callee] = smtV
+	}
+
+	caller.PC.InstrIndex++
 
 	return []ExecutionContext{*caller}, nil
 }
 
-func (ctx *ExecutionContext) logf(format string, a ...any) {
+func (ctx *ExecutionContext) logf(format string, args ...any) {
 	if !ctx.PrintSMT {
 		return
 	}
 
-	gossa.Logf(ctx.PC.Block.This.String()+": "+format, a...)
+	block := ctx.PC.Block.This
+	gossa.Logf(block.Parent().Name()+":"+block.String()+": "+format, args...)
 }

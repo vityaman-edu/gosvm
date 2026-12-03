@@ -5,7 +5,7 @@ func f(x, y int) int {
 }
 
 func g(x int) int {
-	return x
+	return x * 3
 }
 
 func main() {
