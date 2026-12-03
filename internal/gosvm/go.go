@@ -19,7 +19,7 @@ func Go(input Input) {
 	pkg := gossa.ParseToSSA(input.Text)
 
 	if input.PrintSSA {
-		_, err := pkg.WriteTo(os.Stderr)
+		_, err := pkg.ChromaWriteTo(os.Stderr)
 		if err != nil {
 			panic(err)
 		}

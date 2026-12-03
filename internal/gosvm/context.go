@@ -5,7 +5,6 @@ import (
 
 	"github.com/ebukreev/go-z3/z3"
 	"github.com/vityaman-edu/gosvm/internal/gosmt"
-	"github.com/vityaman-edu/gosvm/internal/gossa"
 	"golang.org/x/tools/go/ssa"
 )
 
@@ -52,13 +51,4 @@ func (ctx *ExecutionContext) Clone() ExecutionContext {
 
 func (ctx *ExecutionContext) ShallowClone() ExecutionContext {
 	return *ctx
-}
-
-func (ctx *ExecutionContext) Logf(format string, args ...any) {
-	if !ctx.PrintSMT {
-		return
-	}
-
-	block := ctx.PC.Block.This
-	gossa.Logf(block.Parent().Name()+":"+block.String()+": "+format, args...)
 }

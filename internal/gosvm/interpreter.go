@@ -40,14 +40,10 @@ func (ctx *ExecutionContext) Interpret() ([]ExecutionContext, error) {
 	body := block.Instrs[first:last]
 	terminator := block.Instrs[last]
 
-	ctx.Logf("SSA: enter %s with path %s", block.String(), ctx.PathCondition.String())
+	ctx.LogEf(SsaEntryLogEntry{Block: block, PathCondition: ctx.PathCondition})
 
 	for _, instr := range body {
-		if value, ok := instr.(ssa.Value); ok {
-			ctx.Logf("SSA: %s = %s", value.Name(), instr.String())
-		} else {
-			ctx.Logf("SSA: %s", instr.String())
-		}
+		ctx.LogEf(SsaInstrLogEntry{Block: block, Instr: instr})
 
 		switch instr := instr.(type) {
 		case *ssa.Phi:
@@ -70,7 +66,7 @@ func (ctx *ExecutionContext) Interpret() ([]ExecutionContext, error) {
 		ctx.PC.InstrIndex++
 	}
 
-	ctx.Logf("SSA: %s", terminator.String())
+	ctx.LogEf(SsaInstrLogEntry{Block: block, Instr: terminator})
 
 	return ctx.interpretInstr(terminator)
 }
@@ -355,7 +351,7 @@ func (ctx *ExecutionContext) store(ssaV ssa.Value, z3V z3.Value) {
 	locals := ctx.Locals
 	z3V = ctx.Z3.Simplify(z3V)
 	locals[ssaV] = z3V
-	ctx.Logf("SMT: %s <- %s", ssaV.Name(), z3V.String())
+	ctx.LogEf(SmtLocalStoreLogEntry{Block: ctx.PC.Block.This, SsaValue: ssaV, SmtValue: z3V})
 }
 
 func (ctx *ExecutionContext) interpretIf(instr *ssa.If) ([]ExecutionContext, error) {
