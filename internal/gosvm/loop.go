@@ -14,12 +14,12 @@ type loopInput struct {
 func loop(input loopInput) error {
 	const limit = 128
 
-	var sched gosched.Scheduler[*Interpreter]
+	var sched gosched.Scheduler[*ExecutionContext]
 
-	sched = gosched.NewEisenhowerScheduler(gosched.NewBfsEisenhower[*Interpreter]())
+	sched = gosched.NewEisenhowerScheduler(gosched.NewBfsEisenhower[*ExecutionContext]())
 	sched = gosched.NewLimitedScheduler(limit, sched)
 
-	start := NewInterpreter(InterpreterArgs{
+	start := NewExecutionContext(InterpreterArgs{
 		Entry:    input.Function.Entry(),
 		Z3:       gosmt.NewZ3(),
 		PrintSMT: input.PrintSMT,

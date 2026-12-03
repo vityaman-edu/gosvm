@@ -11,12 +11,14 @@ import (
 	"golang.org/x/tools/go/ssa"
 )
 
-type Interpreter struct {
-	Block    BlockEntry
-	Path     z3.Bool
-	Z3       *gosmt.Z3
-	Stack    []Frame
-	PrintSMT bool
+type ExecutionContext struct {
+	Parent     *ExecutionContext
+	Block      BlockEntry
+	InstrIndex int
+	Locals     map[ssa.Value]z3.Value
+	Path       z3.Bool
+	Z3         *gosmt.Z3
+	PrintSMT   bool
 }
 
 type InterpreterArgs struct {
@@ -30,50 +32,54 @@ type BlockEntry struct {
 	This *ssa.BasicBlock
 }
 
-type Frame struct {
-	Locals map[ssa.Value]z3.Value
-}
-
-func NewInterpreter(args InterpreterArgs) Interpreter {
-	return Interpreter{
-		Block:    BlockEntry{Pred: nil, This: args.Entry},
-		Path:     args.Z3.Bool(true),
-		Z3:       args.Z3,
-		Stack:    []Frame{{Locals: make(map[ssa.Value]z3.Value)}},
-		PrintSMT: args.PrintSMT,
+func NewExecutionContext(args InterpreterArgs) ExecutionContext {
+	return ExecutionContext{
+		Parent:     nil,
+		Block:      BlockEntry{Pred: nil, This: args.Entry},
+		InstrIndex: 0,
+		Locals:     make(map[ssa.Value]z3.Value),
+		Path:       args.Z3.Bool(true),
+		Z3:         args.Z3,
+		PrintSMT:   args.PrintSMT,
 	}
 }
 
-func (interp Interpreter) Frame() *Frame {
-	return &interp.Stack[len(interp.Stack)-1]
-}
-
-func (interp Interpreter) Clone() Interpreter {
-	dst := interp
-
-	dst.Stack = slices.Clone(interp.Stack)
-	for i := range dst.Stack {
-		dst.Stack[i].Locals = maps.Clone(interp.Stack[i].Locals)
+func (ctx ExecutionContext) Clone() ExecutionContext {
+	return ExecutionContext{
+		Parent:     ctx.Parent,
+		Block:      ctx.Block,
+		InstrIndex: ctx.InstrIndex,
+		Locals:     maps.Clone(ctx.Locals),
+		Path:       ctx.Path,
+		Z3:         ctx.Z3,
+		PrintSMT:   ctx.PrintSMT,
 	}
-
-	return dst
 }
 
-func (interp Interpreter) Interpret() ([]Interpreter, error) {
-	block := interp.Block.This
-	edgeIndex := slices.Index(block.Preds, interp.Block.Pred)
+func (ctx ExecutionContext) GoTo(this *ssa.BasicBlock) {
+	ctx.Block = BlockEntry{Pred: ctx.Block.This, This: this}
+	ctx.InstrIndex = 0
+}
 
+func (ctx ExecutionContext) Interpret() ([]ExecutionContext, error) {
+	block := ctx.Block.This
+	edgeIndex := slices.Index(block.Preds, ctx.Block.Pred)
+
+	first := ctx.InstrIndex
 	last := len(block.Instrs) - 1
-	body := block.Instrs[:last]
+
+	body := block.Instrs[first:last]
 	terminator := block.Instrs[last]
 
-	interp.logf("SSA: enter %s with path %s", block.String(), interp.Path.String())
+	ctx.logf("SSA: enter %s with path %s", block.String(), ctx.Path.String())
 
 	for _, instr := range body {
+		ctx.InstrIndex++
+
 		if value, ok := instr.(ssa.Value); ok {
-			interp.logf("SSA: %s = %s", value.Name(), instr.String())
+			ctx.logf("SSA: %s = %s", value.Name(), instr.String())
 		} else {
-			interp.logf("SSA: %s", instr.String())
+			ctx.logf("SSA: %s", instr.String())
 		}
 
 		switch instr := instr.(type) {
@@ -82,270 +88,268 @@ func (interp Interpreter) Interpret() ([]Interpreter, error) {
 				return nil, gossa.Errorf("expected edgeIndex for Phi, got none", instr.Pos())
 			}
 
-			err := interp.interpretPhi(instr, edgeIndex)
+			err := ctx.interpretPhi(instr, edgeIndex)
 			if err != nil {
 				return nil, err
 			}
 
 		default:
-			err := interp.interpretBody(instr)
+			err := ctx.interpretBody(instr)
 			if err != nil {
 				return nil, err
 			}
 		}
 	}
 
-	return interp.interpretTerminator(terminator)
+	return ctx.interpretTerminator(terminator)
 }
 
-func (interp Interpreter) interpretPhi(instruction *ssa.Phi, edgeIndex int) error {
+func (ctx ExecutionContext) interpretPhi(instruction *ssa.Phi, edgeIndex int) error {
 	target := instruction
 	source := instruction.Edges[edgeIndex]
 
-	frame := interp.Frame()
-
-	value, err := interp.Z3.TranslateValue(source, frame.Locals)
+	value, err := ctx.Z3.TranslateValue(source, ctx.Locals)
 	if err != nil {
 		return fmt.Errorf("translate phi operand: %w", err)
 	}
 
-	interp.store(target, value)
+	ctx.store(target, value)
 
 	return nil
 }
 
 //nolint:cyclop,gocyclo,funlen // Each SSA instruction type dispatches to its own handler.
-func (interp Interpreter) interpretBody(instruction ssa.Instruction) error {
+func (ctx ExecutionContext) interpretBody(instruction ssa.Instruction) error {
 	switch instruction := instruction.(type) {
 	case *ssa.Alloc:
-		return interp.interpretAlloc(instruction)
+		return ctx.interpretAlloc(instruction)
 	case *ssa.BinOp:
-		return interp.interpretBinOp(instruction)
+		return ctx.interpretBinOp(instruction)
 	case *ssa.Call:
-		return interp.interpretCall(instruction)
+		return ctx.interpretCall(instruction)
 	case *ssa.ChangeInterface:
-		return interp.interpretChangeInterface(instruction)
+		return ctx.interpretChangeInterface(instruction)
 	case *ssa.ChangeType:
-		return interp.interpretChangeType(instruction)
+		return ctx.interpretChangeType(instruction)
 	case *ssa.Convert:
-		return interp.interpretConvert(instruction)
+		return ctx.interpretConvert(instruction)
 	case *ssa.DebugRef:
-		return interp.interpretDebugRef(instruction)
+		return ctx.interpretDebugRef(instruction)
 	case *ssa.Defer:
-		return interp.interpretDefer(instruction)
+		return ctx.interpretDefer(instruction)
 	case *ssa.Extract:
-		return interp.interpretExtract(instruction)
+		return ctx.interpretExtract(instruction)
 	case *ssa.Field:
-		return interp.interpretField(instruction)
+		return ctx.interpretField(instruction)
 	case *ssa.FieldAddr:
-		return interp.interpretFieldAddr(instruction)
+		return ctx.interpretFieldAddr(instruction)
 	case *ssa.Go:
-		return interp.interpretGo(instruction)
+		return ctx.interpretGo(instruction)
 	case *ssa.Index:
-		return interp.interpretIndex(instruction)
+		return ctx.interpretIndex(instruction)
 	case *ssa.IndexAddr:
-		return interp.interpretIndexAddr(instruction)
+		return ctx.interpretIndexAddr(instruction)
 	case *ssa.Lookup:
-		return interp.interpretLookup(instruction)
+		return ctx.interpretLookup(instruction)
 	case *ssa.MakeChan:
-		return interp.interpretMakeChan(instruction)
+		return ctx.interpretMakeChan(instruction)
 	case *ssa.MakeClosure:
-		return interp.interpretMakeClosure(instruction)
+		return ctx.interpretMakeClosure(instruction)
 	case *ssa.MakeInterface:
-		return interp.interpretMakeInterface(instruction)
+		return ctx.interpretMakeInterface(instruction)
 	case *ssa.MakeMap:
-		return interp.interpretMakeMap(instruction)
+		return ctx.interpretMakeMap(instruction)
 	case *ssa.MakeSlice:
-		return interp.interpretMakeSlice(instruction)
+		return ctx.interpretMakeSlice(instruction)
 	case *ssa.MapUpdate:
-		return interp.interpretMapUpdate(instruction)
+		return ctx.interpretMapUpdate(instruction)
 	case *ssa.MultiConvert:
-		return interp.interpretMultiConvert(instruction)
+		return ctx.interpretMultiConvert(instruction)
 	case *ssa.Next:
-		return interp.interpretNext(instruction)
+		return ctx.interpretNext(instruction)
 	case *ssa.Range:
-		return interp.interpretRange(instruction)
+		return ctx.interpretRange(instruction)
 	case *ssa.RunDefers:
-		return interp.interpretRunDefers(instruction)
+		return ctx.interpretRunDefers(instruction)
 	case *ssa.Select:
-		return interp.interpretSelect(instruction)
+		return ctx.interpretSelect(instruction)
 	case *ssa.Send:
-		return interp.interpretSend(instruction)
+		return ctx.interpretSend(instruction)
 	case *ssa.Slice:
-		return interp.interpretSlice(instruction)
+		return ctx.interpretSlice(instruction)
 	case *ssa.SliceToArrayPointer:
-		return interp.interpretSliceToArrayPointer(instruction)
+		return ctx.interpretSliceToArrayPointer(instruction)
 	case *ssa.Store:
-		return interp.interpretStore(instruction)
+		return ctx.interpretStore(instruction)
 	case *ssa.TypeAssert:
-		return interp.interpretTypeAssert(instruction)
+		return ctx.interpretTypeAssert(instruction)
 	case *ssa.UnOp:
-		return interp.interpretUnOp(instruction)
+		return ctx.interpretUnOp(instruction)
 	default:
 		return gossa.Errorf("unsupported SSA instruction type %T", instruction.Pos(), instruction)
 	}
 }
 
-func (interp Interpreter) interpretTerminator(instruction ssa.Instruction) ([]Interpreter, error) {
-	interp.logf("SSA: %s", instruction.String())
+func (ctx ExecutionContext) interpretTerminator(instruction ssa.Instruction) ([]ExecutionContext, error) {
+	ctx.logf("SSA: %s", instruction.String())
 
 	switch instruction := instruction.(type) {
 	case *ssa.If:
-		return interp.interpretIf(instruction)
+		return ctx.interpretIf(instruction)
 	case *ssa.Jump:
-		return interp.interpretJump(instruction)
+		return ctx.interpretJump(instruction)
 	case *ssa.Panic:
-		return interp.interpretPanic(instruction)
+		return ctx.interpretPanic(instruction)
 	case *ssa.Return:
-		return interp.interpretReturn(instruction)
+		return ctx.interpretReturn(instruction)
 	default:
 		return nil, gossa.Errorf("unsupported SSA terminator type %T", instruction.Pos(), instruction)
 	}
 }
 
-func (interp Interpreter) interpretAlloc(instruction *ssa.Alloc) error {
+func (ctx ExecutionContext) interpretAlloc(instruction *ssa.Alloc) error {
 	return gossa.Errorf("Alloc is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretBinOp(instruction *ssa.BinOp) error {
-	return interp.interpretValue(instruction)
+func (ctx ExecutionContext) interpretBinOp(instruction *ssa.BinOp) error {
+	return ctx.interpretValue(instruction)
 }
 
-func (interp Interpreter) interpretCall(instruction *ssa.Call) error {
+func (ctx ExecutionContext) interpretCall(instruction *ssa.Call) error {
 	return gossa.Errorf("Call is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretChangeInterface(instruction *ssa.ChangeInterface) error {
+func (ctx ExecutionContext) interpretChangeInterface(instruction *ssa.ChangeInterface) error {
 	return gossa.Errorf("ChangeInterface is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretChangeType(instruction *ssa.ChangeType) error {
+func (ctx ExecutionContext) interpretChangeType(instruction *ssa.ChangeType) error {
 	return gossa.Errorf("ChangeType is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretConvert(instruction *ssa.Convert) error {
+func (ctx ExecutionContext) interpretConvert(instruction *ssa.Convert) error {
 	return gossa.Errorf("Convert is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretDebugRef(instruction *ssa.DebugRef) error {
+func (ctx ExecutionContext) interpretDebugRef(instruction *ssa.DebugRef) error {
 	return gossa.Errorf("DebugRef is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretDefer(instruction *ssa.Defer) error {
+func (ctx ExecutionContext) interpretDefer(instruction *ssa.Defer) error {
 	return gossa.Errorf("Defer is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretExtract(instruction *ssa.Extract) error {
+func (ctx ExecutionContext) interpretExtract(instruction *ssa.Extract) error {
 	return gossa.Errorf("Extract is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretField(instruction *ssa.Field) error {
+func (ctx ExecutionContext) interpretField(instruction *ssa.Field) error {
 	return gossa.Errorf("Field is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretFieldAddr(instruction *ssa.FieldAddr) error {
+func (ctx ExecutionContext) interpretFieldAddr(instruction *ssa.FieldAddr) error {
 	return gossa.Errorf("FieldAddr is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretGo(instruction *ssa.Go) error {
+func (ctx ExecutionContext) interpretGo(instruction *ssa.Go) error {
 	return gossa.Errorf("Go is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretIndex(instruction *ssa.Index) error {
+func (ctx ExecutionContext) interpretIndex(instruction *ssa.Index) error {
 	return gossa.Errorf("Index is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretIndexAddr(instruction *ssa.IndexAddr) error {
+func (ctx ExecutionContext) interpretIndexAddr(instruction *ssa.IndexAddr) error {
 	return gossa.Errorf("IndexAddr is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretLookup(instruction *ssa.Lookup) error {
+func (ctx ExecutionContext) interpretLookup(instruction *ssa.Lookup) error {
 	return gossa.Errorf("Lookup is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretMakeChan(instruction *ssa.MakeChan) error {
+func (ctx ExecutionContext) interpretMakeChan(instruction *ssa.MakeChan) error {
 	return gossa.Errorf("MakeChan is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretMakeClosure(instruction *ssa.MakeClosure) error {
+func (ctx ExecutionContext) interpretMakeClosure(instruction *ssa.MakeClosure) error {
 	return gossa.Errorf("MakeClosure is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretMakeInterface(instruction *ssa.MakeInterface) error {
+func (ctx ExecutionContext) interpretMakeInterface(instruction *ssa.MakeInterface) error {
 	return gossa.Errorf("MakeInterface is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretMakeMap(instruction *ssa.MakeMap) error {
+func (ctx ExecutionContext) interpretMakeMap(instruction *ssa.MakeMap) error {
 	return gossa.Errorf("MakeMap is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretMakeSlice(instruction *ssa.MakeSlice) error {
+func (ctx ExecutionContext) interpretMakeSlice(instruction *ssa.MakeSlice) error {
 	return gossa.Errorf("MakeSlice is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretMapUpdate(instruction *ssa.MapUpdate) error {
+func (ctx ExecutionContext) interpretMapUpdate(instruction *ssa.MapUpdate) error {
 	return gossa.Errorf("MapUpdate is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretMultiConvert(instruction *ssa.MultiConvert) error {
+func (ctx ExecutionContext) interpretMultiConvert(instruction *ssa.MultiConvert) error {
 	return gossa.Errorf("MultiConvert is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretNext(instruction *ssa.Next) error {
+func (ctx ExecutionContext) interpretNext(instruction *ssa.Next) error {
 	return gossa.Errorf("Next is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretRange(instruction *ssa.Range) error {
+func (ctx ExecutionContext) interpretRange(instruction *ssa.Range) error {
 	return gossa.Errorf("Range is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretRunDefers(instruction *ssa.RunDefers) error {
+func (ctx ExecutionContext) interpretRunDefers(instruction *ssa.RunDefers) error {
 	return gossa.Errorf("RunDefers is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretSelect(instruction *ssa.Select) error {
+func (ctx ExecutionContext) interpretSelect(instruction *ssa.Select) error {
 	return gossa.Errorf("Select is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretSend(instruction *ssa.Send) error {
+func (ctx ExecutionContext) interpretSend(instruction *ssa.Send) error {
 	return gossa.Errorf("Send is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretSlice(instruction *ssa.Slice) error {
+func (ctx ExecutionContext) interpretSlice(instruction *ssa.Slice) error {
 	return gossa.Errorf("Slice is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretSliceToArrayPointer(instruction *ssa.SliceToArrayPointer) error {
+func (ctx ExecutionContext) interpretSliceToArrayPointer(instruction *ssa.SliceToArrayPointer) error {
 	return gossa.Errorf("SliceToArrayPointer is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretStore(instruction *ssa.Store) error {
+func (ctx ExecutionContext) interpretStore(instruction *ssa.Store) error {
 	return gossa.Errorf("Store is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretTypeAssert(instruction *ssa.TypeAssert) error {
+func (ctx ExecutionContext) interpretTypeAssert(instruction *ssa.TypeAssert) error {
 	return gossa.Errorf("TypeAssert is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretUnOp(instruction *ssa.UnOp) error {
-	return interp.interpretValue(instruction)
+func (ctx ExecutionContext) interpretUnOp(instruction *ssa.UnOp) error {
+	return ctx.interpretValue(instruction)
 }
 
-func (interp Interpreter) interpretValue(instruction ssa.Value) error {
-	value, err := interp.translateValue(instruction)
+func (ctx ExecutionContext) interpretValue(instruction ssa.Value) error {
+	value, err := ctx.translateValue(instruction)
 	if err != nil {
 		return err
 	}
 
-	interp.store(instruction, value)
+	ctx.store(instruction, value)
 
 	return nil
 }
 
-func (interp Interpreter) translateValue(instruction ssa.Value) (z3.Value, error) {
-	locals := interp.Frame().Locals
+func (ctx ExecutionContext) translateValue(instruction ssa.Value) (z3.Value, error) {
+	locals := ctx.Locals
 
-	value, err := interp.Z3.TranslateValue(instruction, locals)
+	value, err := ctx.Z3.TranslateValue(instruction, locals)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // gosmt already provides a source-aware diagnostic.
 	}
@@ -353,15 +357,15 @@ func (interp Interpreter) translateValue(instruction ssa.Value) (z3.Value, error
 	return value, nil
 }
 
-func (interp Interpreter) store(ssaV ssa.Value, z3V z3.Value) {
-	locals := interp.Frame().Locals
-	z3V = interp.Z3.Simplify(z3V)
+func (ctx ExecutionContext) store(ssaV ssa.Value, z3V z3.Value) {
+	locals := ctx.Locals
+	z3V = ctx.Z3.Simplify(z3V)
 	locals[ssaV] = z3V
-	interp.logf("SMT: %s <- %s", ssaV.Name(), z3V.String())
+	ctx.logf("SMT: %s <- %s", ssaV.Name(), z3V.String())
 }
 
-func (interp Interpreter) interpretIf(instruction *ssa.If) ([]Interpreter, error) {
-	condV, err := interp.translateValue(instruction.Cond)
+func (ctx ExecutionContext) interpretIf(instruction *ssa.If) ([]ExecutionContext, error) {
+	condV, err := ctx.translateValue(instruction.Cond)
 	if err != nil {
 		return nil, err
 	}
@@ -371,50 +375,40 @@ func (interp Interpreter) interpretIf(instruction *ssa.If) ([]Interpreter, error
 		return nil, gossa.Errorf("expected Bool If condition, got %s", instruction.Pos(), cond.Sort())
 	}
 
-	succs := interp.Block.This.Succs
+	succs := ctx.Block.This.Succs
 
-	brThen := interp.Clone()
+	brThen := ctx.Clone()
+	brThen.Path = ctx.Z3.Simplify(brThen.Path.And(cond))
+	brThen.GoTo(succs[0])
 
-	brThen.Path, okk = interp.Z3.Simplify(brThen.Path.And(cond)).(z3.Bool)
-	if !okk {
-		return nil, gossa.Errorf("simplification changed a type", instruction.Pos(), cond.Sort())
-	}
+	brElse := ctx.Clone()
+	brElse.Path = ctx.Z3.Simplify(brElse.Path.And(cond.Not()))
+	brElse.GoTo(succs[1])
 
-	brThen.Block = BlockEntry{Pred: brThen.Block.This, This: succs[0]}
-
-	brElse := interp.Clone()
-
-	brElse.Path, okk = interp.Z3.Simplify(brElse.Path.And(cond.Not())).(z3.Bool)
-	if !okk {
-		return nil, gossa.Errorf("simplification changed a type", instruction.Pos(), cond.Sort())
-	}
-
-	brElse.Block = BlockEntry{Pred: brElse.Block.This, This: succs[1]}
-
-	return []Interpreter{brThen, brElse}, nil
+	return []ExecutionContext{brThen, brElse}, nil
 }
 
-func (interp Interpreter) interpretJump(_ *ssa.Jump) ([]Interpreter, error) {
-	succs := interp.Block.This.Succs
+func (ctx ExecutionContext) interpretJump(_ *ssa.Jump) ([]ExecutionContext, error) {
+	succs := ctx.Block.This.Succs
 
-	then := interp.Clone()
-	then.Block = BlockEntry{Pred: then.Block.This, This: succs[0]}
+	then := ctx.Clone()
+	then.GoTo(succs[0])
 
-	return []Interpreter{then}, nil
+	return []ExecutionContext{then}, nil
 }
 
-func (interp Interpreter) interpretPanic(instruction *ssa.Panic) ([]Interpreter, error) {
+func (ctx ExecutionContext) interpretPanic(instruction *ssa.Panic) ([]ExecutionContext, error) {
 	return nil, gossa.Errorf("Panic is not supported", instruction.Pos())
 }
 
-func (interp Interpreter) interpretReturn(_ *ssa.Return) ([]Interpreter, error) {
-	return []Interpreter{}, nil
+func (ctx ExecutionContext) interpretReturn(_ *ssa.Return) ([]ExecutionContext, error) {
+	return []ExecutionContext{}, nil
 }
 
-func (interp Interpreter) logf(format string, a ...any) {
-	if !interp.PrintSMT {
+func (ctx ExecutionContext) logf(format string, a ...any) {
+	if !ctx.PrintSMT {
 		return
 	}
 
-	gossa.Logf(interp.Block.This.String()+": "+format, a...)
+	gossa.Logf(ctx.Block.This.String()+": "+format, a...)
 }
