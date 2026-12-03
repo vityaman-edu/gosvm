@@ -12,12 +12,12 @@ import (
 )
 
 type ExecutionContext struct {
-	InstrIndex int
 	Block      BlockEntry
-	Locals     map[ssa.Value]z3.Value
-	Path       z3.Bool
 	Parent     *ExecutionContext
+	Locals     map[ssa.Value]z3.Value
 	Z3         *gosmt.Z3
+	Path       z3.Bool
+	InstrIndex int
 	PrintSMT   bool
 }
 
