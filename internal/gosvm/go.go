@@ -11,6 +11,7 @@ import (
 type Input struct {
 	Text     string
 	Function string
+	Limit    int
 	PrintSSA bool
 	PrintSMT bool
 }
@@ -43,6 +44,7 @@ func goSSA(pkg gossa.Package, input Input) error {
 
 	err = loop(loopInput{
 		Function: function,
+		Limit:    input.Limit,
 		PrintSMT: input.PrintSMT,
 	})
 	if err != nil {

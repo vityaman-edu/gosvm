@@ -8,16 +8,15 @@ import (
 
 type loopInput struct {
 	Function gossa.Function
+	Limit    int
 	PrintSMT bool
 }
 
 func loop(input loopInput) error {
-	const limit = 128
-
 	var sched gosched.Scheduler[*ExecutionContext]
 
 	sched = gosched.NewEisenhowerScheduler(gosched.NewBfsEisenhower[*ExecutionContext]())
-	sched = gosched.NewLimitedScheduler(limit, sched)
+	sched = gosched.NewLimitedScheduler(input.Limit, sched)
 
 	start := Entrypoint(InterpreterArgs{
 		Entry:    input.Function.Entry(),

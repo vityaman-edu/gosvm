@@ -18,7 +18,10 @@ func ParseText() string {
 }
 
 func main() {
+	const defaultLimit = 128
+
 	function := flag.String("function", "", "function name to analyze")
+	limit := flag.Int("limit", defaultLimit, "maximum number of scheduler polls")
 	printSSA := flag.Bool("print-ssa", false, "print SSA to stderr")
 	printSMT := flag.Bool("print-smt", false, "print SMT to stderr")
 
@@ -27,6 +30,7 @@ func main() {
 	gosvm.Go(gosvm.Input{
 		Text:     ParseText(),
 		Function: *function,
+		Limit:    *limit,
 		PrintSSA: *printSSA,
 		PrintSMT: *printSMT,
 	})
