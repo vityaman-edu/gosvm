@@ -407,6 +407,8 @@ func (ctx *ExecutionContext) interpretReturn(instr *ssa.Return) ([]ExecutionCont
 		return nil, gossa.Errorf("Multiple return values are not supported", instr.Pos())
 	}
 
+	resume := caller.Clone()
+
 	if len(instr.Results) == 1 {
 		ssaV := instr.Results[0]
 
@@ -415,10 +417,11 @@ func (ctx *ExecutionContext) interpretReturn(instr *ssa.Return) ([]ExecutionCont
 			return nil, err
 		}
 
-		caller.store(callee, smtV)
+		resume.store(callee, smtV)
 	}
 
-	caller.PC.InstrIndex++
+	resume.PC.InstrIndex++
+	resume.PathCondition = ctx.PathCondition
 
-	return []ExecutionContext{*caller}, nil
+	return []ExecutionContext{resume}, nil
 }
