@@ -9,7 +9,6 @@ import (
 
 	"github.com/alecthomas/chroma/v2"
 	"github.com/alecthomas/chroma/v2/formatters"
-	"github.com/alecthomas/chroma/v2/styles"
 	"github.com/ebukreev/go-z3/z3"
 	"github.com/vityaman-edu/gosvm/internal/gofancy"
 	"github.com/vityaman-edu/gosvm/internal/gosmt"
@@ -140,7 +139,7 @@ func chromaLogPrefix(prefix string, kind chroma.TokenType) string {
 
 	tokens := chroma.Literator(chroma.Token{Type: kind, Value: prefix})
 
-	err := formatters.TTY16m.Format(&output, styles.Get("monokai"), tokens)
+	err := formatters.TTY16m.Format(&output, gofancy.TerminalStyle(), tokens)
 	if err != nil {
 		return prefix
 	}
