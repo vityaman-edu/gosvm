@@ -102,12 +102,16 @@ func (z *Z3) translateBinOp(operation *ssa.BinOp, symbols Symbols) (z3.Value, er
 
 	switch operation.Op {
 	case token.ADD, token.SUB, token.MUL, token.QUO, token.REM:
-		result, err = applyIntArithmetic(operation, lhs, rhs)
+		result, err = applyIntBinOp(operation, lhs, rhs)
 	case token.EQL, token.NEQ, token.LSS, token.LEQ, token.GTR, token.GEQ:
 		result, err = applyComparison(operation, lhs, rhs)
-	case token.AND, token.OR:
-		result, err = applyBoolBinOp(operation, lhs, rhs)
-	case token.XOR, token.SHL, token.SHR, token.AND_NOT:
+	case token.AND, token.OR, token.XOR, token.SHL, token.SHR:
+		if _, ok := lhs.(z3.Bool); ok {
+			result, err = applyBoolBinOp(operation, lhs, rhs)
+		} else {
+			result, err = applyIntBitwise(operation, lhs, rhs)
+		}
+	case token.AND_NOT:
 		return nil, gossa.ErrorVf("BinOp %s is not supported", operation, operation.Op)
 	default:
 		return nil, gossa.ErrorVf("unknown BinOp %s", operation, operation.Op)
@@ -137,7 +141,7 @@ func checkedIntOperands(operation *ssa.BinOp, lhs, rhs z3.Value) (intOperands, e
 	return intOperands{lhs: intLHS, rhs: intRHS}, nil
 }
 
-func applyIntArithmetic(operation *ssa.BinOp, lhs, rhs z3.Value) (z3.Int, error) {
+func applyIntBinOp(operation *ssa.BinOp, lhs, rhs z3.Value) (z3.Value, error) {
 	operands, err := checkedIntOperands(operation, lhs, rhs)
 	if err != nil {
 		return z3.Int{}, err
@@ -155,8 +159,65 @@ func applyIntArithmetic(operation *ssa.BinOp, lhs, rhs z3.Value) (z3.Int, error)
 	case token.REM:
 		return operands.lhs.Mod(operands.rhs), nil
 	default:
-		panic("unexpected integer arithmetic operator")
+		return nil, gossa.ErrorVf("unknown Int BinOp %s", operation, operation.Op)
 	}
+}
+
+func applyIntBitwise(operation *ssa.BinOp, lhs, rhs z3.Value) (z3.Value, error) {
+	pos := operation.Pos()
+
+	lhsBV, err := toBV(lhs, operation.X.Type(), pos)
+	if err != nil {
+		return nil, err
+	}
+
+	rhsBV, err := toBV(rhs, operation.Y.Type(), pos)
+	if err != nil {
+		return nil, err
+	}
+
+	cast := func(v z3.Value) (z3.Value, error) {
+		return fromBV(v, operation.Type(), pos)
+	}
+
+	switch operation.Op {
+	case token.AND:
+		return cast(lhsBV.And(rhsBV))
+	case token.OR:
+		return cast(lhsBV.Or(rhsBV))
+	case token.XOR:
+		return cast(lhsBV.Xor(rhsBV))
+	case token.SHL, token.SHR:
+		return shiftBV(operation, lhsBV, rhsBV)
+	default:
+		return nil, gossa.ErrorVf("unknown bitwise Int BinOp %s", operation, operation.Op)
+	}
+}
+
+func shiftBV(binop *ssa.BinOp, value, count z3.BV) (z3.Value, error) {
+	if valueW, countW := width(binop.X.Type()), width(binop.Y.Type()); countW != valueW {
+		return nil, gossa.ErrorVf(
+			"shift %s requires equal widths, got value width %d and count width %d",
+			binop, binop.Op, valueW, countW)
+	}
+
+	switch binop.Op {
+	case token.SHL:
+		value = value.Lsh(count)
+	case token.SHR:
+		switch sign(binop.X.Type()) {
+		case -1:
+			value = value.SRsh(count)
+		case +1:
+			value = value.URsh(count)
+		default:
+			return nil, gossa.ErrorVf("unexpected lhs sign on %s", binop, binop.Op)
+		}
+	default:
+		return nil, gossa.ErrorVf("unexpected shift op %s", binop, binop.Op)
+	}
+
+	return fromBV(value, binop.Type(), binop.Pos())
 }
 
 func applyComparison(operation *ssa.BinOp, lhs, rhs z3.Value) (z3.Bool, error) {
@@ -392,12 +453,9 @@ func (z *Z3) translateTypeAssert(v *ssa.TypeAssert, _ Symbols) (z3.Value, error)
 	return nil, gossa.Errorf("TypeAssert is not supported", v.Pos())
 }
 
-//nolint:cyclop // no way
+//nolint:cyclop // Each unary operator validates its operand.
 func (z *Z3) translateUnOp(operation *ssa.UnOp, symbols Symbols) (z3.Value, error) {
-	operandV := operation.X
-	operandT := operandV.Type()
-
-	operand, err := z.TranslateValue(operandV, symbols)
+	operand, err := z.TranslateValue(operation.X, symbols)
 	if err != nil {
 		return nil, err
 	}
@@ -419,38 +477,54 @@ func (z *Z3) translateUnOp(operation *ssa.UnOp, symbols Symbols) (z3.Value, erro
 
 		return integer.Neg(), nil
 
+	case token.XOR:
+		typ := operation.X.Type()
+
+		bits, err := toBV(operand, typ, operation.Pos())
+		if err != nil {
+			return nil, err
+		}
+
+		return fromBV(bits.Not(), typ, operation.Pos())
+
 	case token.ARROW:
 		return nil, gossa.Errorf("ARROW UnOp is not supported", operation.Pos())
 
 	case token.MUL:
 		return nil, gossa.Errorf("MUL UnOp is not supported", operation.Pos())
 
-	case token.XOR:
-		integer, ok := operand.(z3.Int)
-		if !ok {
-			return nil, gossa.Errorf("UnOp %s expects an integer operand, got %T", operation.Pos(), operation.Op, operand)
-		}
-
-		width := width(operandT)
-		if width == 0 {
-			return nil, gossa.Errorf("UnOp %s has unsupported operand type %s", operation.Pos(), operation.Op, operandT)
-		}
-
-		bits := integer.ToBV(width).Not()
-
-		sign := sign(operandT)
-		if sign == 0 {
-			return nil, gossa.Errorf("UnOp %s has unsupported operand type %s", operation.Pos(), operation.Op, operandT)
-		}
-
-		if sign < 0 {
-			return bits.SToInt(), nil
-		}
-
-		return bits.UToInt(), nil
-
 	default:
 		return nil, gossa.Errorf("unknown UnOp %s", operation.Pos(), operation.Op)
+	}
+}
+
+func toBV(value z3.Value, typ types.Type, pos token.Pos) (z3.BV, error) {
+	integer, ok := value.(z3.Int)
+	if !ok {
+		return z3.BV{}, gossa.Errorf("expected integer operand, got %T", pos, value)
+	}
+
+	n := width(typ)
+	if n == 0 {
+		return z3.BV{}, gossa.Errorf("unsupported integer operand type %s", pos, typ)
+	}
+
+	return integer.ToBV(n), nil
+}
+
+func fromBV(value z3.Value, typ types.Type, pos token.Pos) (z3.Value, error) {
+	bits, ok := value.(z3.BV)
+	if !ok {
+		return nil, gossa.Errorf("expected bitvector result, got %T", pos, value)
+	}
+
+	switch sign(typ) {
+	case -1:
+		return bits.SToInt(), nil
+	case +1:
+		return bits.UToInt(), nil
+	default:
+		return nil, gossa.Errorf("unsupported integer result type %s", pos, typ)
 	}
 }
 
