@@ -266,7 +266,7 @@ func (ctx *ExecutionContext) interpretMakeClosure(instr *ssa.MakeClosure) ([]Exe
 }
 
 func (ctx *ExecutionContext) interpretMakeInterface(instr *ssa.MakeInterface) ([]ExecutionContext, error) {
-	return nil, gossa.Errorf("MakeInterface is not supported", instr.Pos())
+	return nil, ctx.interpretValue(instr)
 }
 
 func (ctx *ExecutionContext) interpretMakeMap(instr *ssa.MakeMap) ([]ExecutionContext, error) {
@@ -387,8 +387,8 @@ func (ctx *ExecutionContext) interpretJump(_ *ssa.Jump) ([]ExecutionContext, err
 	return []ExecutionContext{then}, nil
 }
 
-func (ctx *ExecutionContext) interpretPanic(instr *ssa.Panic) ([]ExecutionContext, error) {
-	return nil, gossa.Errorf("Panic is not supported", instr.Pos())
+func (ctx *ExecutionContext) interpretPanic(_ *ssa.Panic) ([]ExecutionContext, error) {
+	return []ExecutionContext{}, nil
 }
 
 func (ctx *ExecutionContext) interpretReturn(instr *ssa.Return) ([]ExecutionContext, error) {

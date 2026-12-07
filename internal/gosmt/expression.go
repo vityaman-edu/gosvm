@@ -245,10 +245,10 @@ func (z *Z3) translateConst(literal *ssa.Const, _ Symbols) (z3.Value, error) {
 	case constant.Bool:
 		x := constant.BoolVal(literal.Value)
 
-		return z.ctx.FromBool(x), nil
+		return z.Bool(x), nil
 
 	case constant.String:
-		return nil, gossa.ErrorVf("String constant is not supported", literal)
+		return z.Bool(false), nil // dummy
 
 	case constant.Int:
 		x, ok := constant.Int64Val(literal.Value)
@@ -317,8 +317,8 @@ func (z *Z3) translateMakeClosure(v *ssa.MakeClosure, _ Symbols) (z3.Value, erro
 	return nil, gossa.ErrorVf("MakeClosure is not supported", v)
 }
 
-func (z *Z3) translateMakeInterface(v *ssa.MakeInterface, _ Symbols) (z3.Value, error) {
-	return nil, gossa.ErrorVf("MakeInterface is not supported", v)
+func (z *Z3) translateMakeInterface(v *ssa.MakeInterface, symbols Symbols) (z3.Value, error) {
+	return z.TranslateValue(v.X, symbols)
 }
 
 func (z *Z3) translateMakeMap(v *ssa.MakeMap, _ Symbols) (z3.Value, error) {
