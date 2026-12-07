@@ -98,30 +98,65 @@ func (z *Z3) translateBinOp(operation *ssa.BinOp, symbols Symbols) (z3.Value, er
 		return nil, err
 	}
 
-	var result z3.Value
+	if float, ok := lhs.(z3.Float); ok {
+		return applyFloatBinOp(operation, float, rhs)
+	}
 
 	switch operation.Op {
 	case token.ADD, token.SUB, token.MUL, token.QUO, token.REM:
-		result, err = applyIntBinOp(operation, lhs, rhs)
+		return applyIntBinOp(operation, lhs, rhs)
 	case token.EQL, token.NEQ, token.LSS, token.LEQ, token.GTR, token.GEQ:
-		result, err = applyComparison(operation, lhs, rhs)
+		return applyComparison(operation, lhs, rhs)
 	case token.AND, token.OR, token.XOR, token.SHL, token.SHR:
 		if _, ok := lhs.(z3.Bool); ok {
-			result, err = applyBoolBinOp(operation, lhs, rhs)
-		} else {
-			result, err = applyIntBitwise(operation, lhs, rhs)
+			return applyBoolBinOp(operation, lhs, rhs)
 		}
+
+		return applyIntBitwise(operation, lhs, rhs)
 	case token.AND_NOT:
 		return nil, gossa.ErrorVf("BinOp %s is not supported", operation, operation.Op)
 	default:
 		return nil, gossa.ErrorVf("unknown BinOp %s", operation, operation.Op)
 	}
+}
 
-	if err != nil {
-		return nil, err
+func applyFloatBinOp(operation *ssa.BinOp, lhs z3.Float, rhs z3.Value) (z3.Value, error) {
+	right, ok := rhs.(z3.Float)
+	if !ok {
+		return nil, gossa.ErrorVf("BinOp %s expects float operands, got %T and %T", operation, operation.Op, lhs, rhs)
 	}
 
-	return result, nil
+	switch operation.Op {
+	case token.ADD:
+		return lhs.Add(right), nil
+	case token.SUB:
+		return lhs.Sub(right), nil
+	case token.MUL:
+		return lhs.Mul(right), nil
+	case token.QUO:
+		return lhs.Div(right), nil
+	default:
+		return applyFloatComparison(operation, lhs, right)
+	}
+}
+
+func applyFloatComparison(operation *ssa.BinOp, lhs, right z3.Float) (z3.Bool, error) {
+	switch operation.Op {
+	case token.EQL:
+		return lhs.IEEEEq(right), nil
+	case token.NEQ:
+		return lhs.IEEEEq(right).Not(), nil
+	case token.LSS:
+		return lhs.LT(right), nil
+	case token.LEQ:
+		return lhs.LE(right), nil
+	case token.GTR:
+		return lhs.GT(right), nil
+	case token.GEQ:
+		return lhs.GE(right), nil
+	default:
+		return z3.Bool{}, gossa.ErrorVf("unsupported float BinOp %s", operation, operation.Op)
+	}
 }
 
 type intOperands struct {
@@ -320,13 +355,30 @@ func (z *Z3) translateConst(literal *ssa.Const, _ Symbols) (z3.Value, error) {
 		return z.ctx.FromInt(x, z.ctx.IntSort()), nil
 
 	case constant.Float:
-		return nil, gossa.ErrorVf("Float constant is not supported", literal)
+		return z.translateConstFloat(literal)
 
 	case constant.Complex:
 		return nil, gossa.ErrorVf("Complex constant is not supported", literal)
 
 	default:
 		return nil, gossa.ErrorVf("unsupported constant kind %d", literal, literal.Value.Kind())
+	}
+}
+
+func (z *Z3) translateConstFloat(literal *ssa.Const) (z3.Value, error) {
+	switch literal.Type().Underlying() {
+	case types.Typ[types.Float32]:
+		x, _ := constant.Float32Val(literal.Value)
+
+		return z.ctx.FromFloat32(x, z.ctx.FloatSort(8, 24)), nil //nolint:mnd // IEEE 754 binary32.
+
+	case types.Typ[types.Float64]:
+		x, _ := constant.Float64Val(literal.Value)
+
+		return z.ctx.FromFloat64(x, z.ctx.FloatSort(11, 53)), nil //nolint:mnd // IEEE 754 binary64.
+
+	default:
+		return nil, gossa.ErrorVf("unsupported float constant type %s", literal, literal.Type())
 	}
 }
 
@@ -411,6 +463,10 @@ func (z *Z3) translateParameter(parameter *ssa.Parameter, symbols Symbols) (z3.V
 	var sort z3.Sort
 
 	switch basic.Kind() {
+	case types.Float32:
+		sort = z.ctx.FloatSort(8, 24) //nolint:mnd // IEEE 754 binary32.
+	case types.Float64:
+		sort = z.ctx.FloatSort(11, 53) //nolint:mnd // IEEE 754 binary64.
 	case types.Int:
 		sort = z.ctx.IntSort()
 	case types.Bool:
@@ -470,9 +526,13 @@ func (z *Z3) translateUnOp(operation *ssa.UnOp, symbols Symbols) (z3.Value, erro
 		return boolean.Not(), nil
 
 	case token.SUB:
+		if float, ok := operand.(z3.Float); ok {
+			return float.Neg(), nil
+		}
+
 		integer, ok := operand.(z3.Int)
 		if !ok {
-			return nil, gossa.Errorf("UnOp %s expects an integer operand, got %T", operation.Pos(), operation.Op, operand)
+			return nil, gossa.Errorf("UnOp %s expects a numeric operand, got %T", operation.Pos(), operation.Op, operand)
 		}
 
 		return integer.Neg(), nil
