@@ -4,6 +4,7 @@ import (
 	"go/constant"
 	"go/token"
 	"go/types"
+	"strconv"
 
 	"github.com/ebukreev/go-z3/z3"
 	"github.com/vityaman-edu/gosvm/internal/gossa"
@@ -391,8 +392,12 @@ func (z *Z3) translateTypeAssert(v *ssa.TypeAssert, _ Symbols) (z3.Value, error)
 	return nil, gossa.Errorf("TypeAssert is not supported", v.Pos())
 }
 
+//nolint:cyclop // no way
 func (z *Z3) translateUnOp(operation *ssa.UnOp, symbols Symbols) (z3.Value, error) {
-	operand, err := z.TranslateValue(operation.X, symbols)
+	operandV := operation.X
+	operandT := operandV.Type()
+
+	operand, err := z.TranslateValue(operandV, symbols)
 	if err != nil {
 		return nil, err
 	}
@@ -405,6 +410,7 @@ func (z *Z3) translateUnOp(operation *ssa.UnOp, symbols Symbols) (z3.Value, erro
 		}
 
 		return boolean.Not(), nil
+
 	case token.SUB:
 		integer, ok := operand.(z3.Int)
 		if !ok {
@@ -412,13 +418,77 @@ func (z *Z3) translateUnOp(operation *ssa.UnOp, symbols Symbols) (z3.Value, erro
 		}
 
 		return integer.Neg(), nil
+
 	case token.ARROW:
 		return nil, gossa.Errorf("ARROW UnOp is not supported", operation.Pos())
+
 	case token.MUL:
 		return nil, gossa.Errorf("MUL UnOp is not supported", operation.Pos())
+
 	case token.XOR:
-		return nil, gossa.Errorf("XOR UnOp is not supported", operation.Pos())
+		integer, ok := operand.(z3.Int)
+		if !ok {
+			return nil, gossa.Errorf("UnOp %s expects an integer operand, got %T", operation.Pos(), operation.Op, operand)
+		}
+
+		width := width(operandT)
+		if width == 0 {
+			return nil, gossa.Errorf("UnOp %s has unsupported operand type %s", operation.Pos(), operation.Op, operandT)
+		}
+
+		bits := integer.ToBV(width).Not()
+
+		sign := sign(operandT)
+		if sign == 0 {
+			return nil, gossa.Errorf("UnOp %s has unsupported operand type %s", operation.Pos(), operation.Op, operandT)
+		}
+
+		if sign < 0 {
+			return bits.SToInt(), nil
+		}
+
+		return bits.UToInt(), nil
+
 	default:
 		return nil, gossa.Errorf("unknown UnOp %s", operation.Pos(), operation.Op)
+	}
+}
+
+func sign(t types.Type) int {
+	basic, ok := t.Underlying().(*types.Basic)
+	if !ok {
+		return 0
+	}
+
+	i := basic.Info()
+	switch {
+	case i&types.IsUnsigned != 0:
+		return +1
+	case i&types.IsInteger != 0:
+		return -1
+	default:
+		return 0
+	}
+}
+
+func width(t types.Type) int {
+	basic, ok := t.Underlying().(*types.Basic)
+	if !ok {
+		return 0
+	}
+
+	switch basic.Kind() {
+	case types.Int8, types.Uint8:
+		return 8 //nolint:mnd // no way
+	case types.Int16, types.Uint16:
+		return 16 //nolint:mnd // no way
+	case types.Int32, types.Uint32:
+		return 32 //nolint:mnd // no way
+	case types.Int64, types.Uint64:
+		return 64 //nolint:mnd // no way
+	case types.Int, types.Uint, types.Uintptr:
+		return strconv.IntSize
+	default:
+		return 0
 	}
 }
