@@ -3,6 +3,8 @@ package gossa
 import (
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 
 	"golang.org/x/tools/go/ssa"
 )
@@ -10,8 +12,8 @@ import (
 func (p Package) WriteTo(writer io.Writer) (int64, error) {
 	var size int64
 
-	for _, m := range p.Go.Members {
-		f, ok := m.(*ssa.Function)
+	for _, name := range slices.Sorted(maps.Keys(p.Go.Members)) {
+		f, ok := p.Go.Members[name].(*ssa.Function)
 		if !ok {
 			continue
 		}

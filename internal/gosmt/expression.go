@@ -104,7 +104,7 @@ func (z *Z3) translateBinOp(operation *ssa.BinOp, symbols Symbols) (z3.Value, er
 
 	switch operation.Op {
 	case token.ADD, token.SUB, token.MUL, token.QUO, token.REM:
-		return applyIntBinOp(operation, lhs, rhs)
+		return z.applyIntBinOp(operation, lhs, rhs)
 	case token.EQL, token.NEQ, token.LSS, token.LEQ, token.GTR, token.GEQ:
 		return applyComparison(operation, lhs, rhs)
 	case token.AND, token.OR, token.XOR, token.SHL, token.SHR:
@@ -176,7 +176,7 @@ func checkedIntOperands(operation *ssa.BinOp, lhs, rhs z3.Value) (intOperands, e
 	return intOperands{lhs: intLHS, rhs: intRHS}, nil
 }
 
-func applyIntBinOp(operation *ssa.BinOp, lhs, rhs z3.Value) (z3.Value, error) {
+func (z *Z3) applyIntBinOp(operation *ssa.BinOp, lhs, rhs z3.Value) (z3.Value, error) {
 	operands, err := checkedIntOperands(operation, lhs, rhs)
 	if err != nil {
 		return z3.Int{}, err
@@ -185,14 +185,28 @@ func applyIntBinOp(operation *ssa.BinOp, lhs, rhs z3.Value) (z3.Value, error) {
 	switch operation.Op {
 	case token.ADD:
 		return operands.lhs.Add(operands.rhs), nil
+
 	case token.SUB:
 		return operands.lhs.Sub(operands.rhs), nil
+
 	case token.MUL:
 		return operands.lhs.Mul(operands.rhs), nil
-	case token.QUO:
-		return operands.lhs.Div(operands.rhs), nil
-	case token.REM:
-		return operands.lhs.Mod(operands.rhs), nil
+
+	case token.QUO, token.REM: // https://go.dev/ref/spec#Integer_operators
+		zero, ok := z.ctx.FromInt(0, z.ctx.IntSort()).(z3.Int)
+		if !ok {
+			return nil, gossa.ErrorVf("expected integer zero", operation)
+		}
+
+		opd := z3.Int.Div
+		if operation.Op == token.REM {
+			opd = z3.Int.Mod
+		}
+
+		x, y := operands.lhs, operands.rhs
+
+		return x.LT(zero).IfThenElse(opd(x.Neg(), y).Neg(), opd(x, y)), nil
+
 	default:
 		return nil, gossa.ErrorVf("unknown Int BinOp %s", operation, operation.Op)
 	}
