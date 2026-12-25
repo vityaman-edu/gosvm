@@ -2,7 +2,7 @@ package svm
 
 import (
 	"github.com/vityaman-edu/gosvm/internal/interpreter"
-	"github.com/vityaman-edu/gosvm/internal/sched"
+	"github.com/vityaman-edu/gosvm/internal/scheduler"
 	"github.com/vityaman-edu/gosvm/internal/smt"
 	"github.com/vityaman-edu/gosvm/internal/ssa"
 	"github.com/vityaman-edu/gosvm/internal/state"
@@ -17,15 +17,15 @@ type loopInput struct {
 }
 
 func loop(input loopInput) error {
-	var scheduler sched.Scheduler[*State]
+	var sched scheduler.Scheduler[*State]
 
-	scheduler = sched.NewEisenhowerScheduler(sched.NewBfsEisenhower[*State]())
-	scheduler = sched.NewLimitedScheduler(input.Limit, scheduler)
+	sched = scheduler.NewEisenhower(scheduler.NewBfs[*State]())
+	sched = scheduler.NewLimited(input.Limit, sched)
 
-	scheduler.Submit(state.Entrypoint(input.Function.Entry(), smt.NewZ3(), input.PrintSMT))
+	sched.Submit(state.Entrypoint(input.Function.Entry(), smt.NewZ3(), input.PrintSMT))
 
 	for {
-		pred, ok := scheduler.Poll()
+		pred, ok := sched.Poll()
 		if !ok {
 			break
 		}
@@ -45,7 +45,7 @@ func loop(input loopInput) error {
 		}
 
 		for _, ctx := range next {
-			scheduler.Submit(&ctx)
+			sched.Submit(&ctx)
 		}
 	}
 

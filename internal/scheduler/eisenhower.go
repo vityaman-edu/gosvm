@@ -1,4 +1,4 @@
-package sched
+package scheduler
 
 import "math"
 
@@ -24,7 +24,7 @@ type BfsEisenhower[T any] struct {
 	counter int
 }
 
-func NewBfsEisenhower[T any]() *BfsEisenhower[T] {
+func NewBfs[T any]() *BfsEisenhower[T] {
 	return &BfsEisenhower[T]{counter: math.MaxInt}
 }
 

@@ -1,4 +1,4 @@
-package sched
+package scheduler
 
 import "container/heap"
 
@@ -12,7 +12,7 @@ type EisenhowerScheduler[T any] struct {
 	queue    priorityQueue[T]
 }
 
-func NewEisenhowerScheduler[T any](priority Eisenhower[T]) *EisenhowerScheduler[T] {
+func NewEisenhower[T any](priority Eisenhower[T]) *EisenhowerScheduler[T] {
 	return &EisenhowerScheduler[T]{priority: priority, queue: nil}
 }
 
@@ -43,8 +43,8 @@ type LimitedScheduler[T any] struct {
 	polled int
 }
 
-// NewLimitedScheduler limits calls to Poll, including polls of an empty scheduler.
-func NewLimitedScheduler[T any](limit int, origin Scheduler[T]) *LimitedScheduler[T] {
+// NewLimited limits calls to Poll, including polls of an empty scheduler.
+func NewLimited[T any](limit int, origin Scheduler[T]) *LimitedScheduler[T] {
 	return &LimitedScheduler[T]{origin: origin, limit: limit, polled: 0}
 }
 

@@ -1,4 +1,4 @@
-package sched
+package scheduler
 
 type priorityItem[T any] struct {
 	value    T
