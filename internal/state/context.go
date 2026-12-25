@@ -1,4 +1,4 @@
-package svm
+package state
 
 import (
 	"maps"
@@ -51,4 +51,11 @@ func (ctx *ExecutionContext) Clone() ExecutionContext {
 
 func (ctx *ExecutionContext) ShallowClone() ExecutionContext {
 	return *ctx
+}
+
+func (ctx *ExecutionContext) Store(ssaV ssa.Value, z3V z3.Value) {
+	locals := ctx.Locals
+	z3V = ctx.Z3.Simplify(z3V)
+	locals[ssaV] = z3V
+	ctx.LogEf(SmtLocalStoreLogEntry{Block: ctx.PC.Block.This, SsaValue: ssaV, SmtValue: z3V})
 }
