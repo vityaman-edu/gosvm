@@ -1,8 +1,6 @@
 package state
 
 import (
-	"slices"
-
 	"github.com/ebukreev/go-z3/z3"
 	"github.com/vityaman-edu/gosvm/internal/smt"
 	"golang.org/x/tools/go/ssa"
@@ -10,6 +8,7 @@ import (
 
 //nolint:govet // do not really care
 type State struct {
+	Pred     *State
 	Caller   *State
 	IP       IP
 	Locals   Locals
@@ -20,6 +19,7 @@ type State struct {
 
 func Entrypoint(entry *ssa.BasicBlock, solver *smt.Z3, printSMT bool) *State {
 	return &State{
+		Pred:   nil,
 		Caller: nil,
 		IP: IP{
 			pred:       nil,
@@ -33,10 +33,11 @@ func Entrypoint(entry *ssa.BasicBlock, solver *smt.Z3, printSMT bool) *State {
 	}
 }
 
-func Exit(pred *State) *State {
-	exit := pred.Clone()
-	exit.IP.pred = pred.IP.this
-	exit.IP.this = nil
+func Exit(state *State) *State {
+	exit := state.Clone()
+
+	exit.Pred = state
+	exit.IP.goTo(nil)
 
 	return exit
 }
@@ -45,11 +46,9 @@ func (state *State) IsExit() bool {
 	return state.IP.this == nil
 }
 
-func (state *State) EdgeIndex() int {
-	this := state.IP.this
-	pred := state.IP.pred
-
-	return slices.Index(this.Preds, pred)
+func (state *State) GoTo(block *ssa.BasicBlock) {
+	state.Pred = state
+	state.IP.goTo(block)
 }
 
 func (state *State) Block() *ssa.BasicBlock {
@@ -69,6 +68,7 @@ func (state *State) Succs() []*ssa.BasicBlock {
 
 func (state *State) Clone() *State {
 	return &State{
+		Pred:     state.Pred,
 		Caller:   state.Caller,
 		IP:       state.IP,
 		Locals:   state.Locals.Clone(),

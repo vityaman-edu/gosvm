@@ -1,6 +1,10 @@
 package state
 
-import "golang.org/x/tools/go/ssa"
+import (
+	"slices"
+
+	"golang.org/x/tools/go/ssa"
+)
 
 type IP struct {
 	pred       *ssa.BasicBlock
@@ -8,17 +12,21 @@ type IP struct {
 	instrIndex int
 }
 
-func (pc *IP) GoTo(this *ssa.BasicBlock) {
-	pc.pred = pc.this
-	pc.this = this
-	pc.instrIndex = 0
-}
-
 //nolint:ireturn // no other way
-func (pc *IP) Instr() ssa.Instruction {
-	return pc.this.Instrs[pc.instrIndex]
+func (ip *IP) Instr() ssa.Instruction {
+	return ip.this.Instrs[ip.instrIndex]
 }
 
-func (pc *IP) Inc() {
-	pc.instrIndex++
+func (ip *IP) Inc() {
+	ip.instrIndex++
+}
+
+func (ip *IP) EdgeIndex() int {
+	return slices.Index(ip.this.Preds, ip.pred)
+}
+
+func (ip *IP) goTo(this *ssa.BasicBlock) {
+	ip.pred = ip.this
+	ip.this = this
+	ip.instrIndex = 0
 }

@@ -9,7 +9,7 @@ import (
 )
 
 func interpretPhi(state *State, instr *gossa.Phi) ([]State, error) {
-	edgeIndex := state.EdgeIndex()
+	edgeIndex := state.IP.EdgeIndex()
 
 	if edgeIndex == -1 {
 		return nil, ssa.Errorf("expected edgeIndex for Phi, got none", instr.Pos())

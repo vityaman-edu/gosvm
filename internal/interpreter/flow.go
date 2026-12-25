@@ -10,7 +10,7 @@ func interpretJump(state *State, _ *gossa.Jump) ([]State, error) {
 	succs := state.Succs()
 
 	then := state.Clone()
-	then.IP.GoTo(succs[0])
+	then.GoTo(succs[0])
 
 	return []State{*then}, nil
 }
@@ -30,11 +30,11 @@ func interpretIf(state *State, instr *gossa.If) ([]State, error) {
 
 	brThen := state.Clone()
 	brThen.PC = state.Z3.Simplify(brThen.PC.And(cond))
-	brThen.IP.GoTo(succs[0])
+	brThen.GoTo(succs[0])
 
 	brElse := state.Clone()
 	brElse.PC = state.Z3.Simplify(brElse.PC.And(cond.Not()))
-	brElse.IP.GoTo(succs[1])
+	brElse.GoTo(succs[1])
 
 	return []State{*brThen, *brElse}, nil
 }
@@ -48,7 +48,7 @@ func interpretCall(state *State, instr *gossa.Call) ([]State, error) {
 	frame := state.Clone()
 	frame.Caller = state
 	frame.Locals = NewLocals()
-	frame.IP.GoTo(ssa.Function{Go: callee}.Entry())
+	frame.GoTo(ssa.Function{Go: callee}.Entry())
 
 	params := callee.Params
 	args := instr.Call.Args
@@ -88,6 +88,7 @@ func interpretReturn(state *State, instr *gossa.Return) ([]State, error) {
 	}
 
 	resume := caller.Clone()
+	resume.Pred = state
 
 	if len(instr.Results) == 1 {
 		ssaV := instr.Results[0]
