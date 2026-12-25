@@ -42,7 +42,7 @@ func Logf(format string, a ...any) {
 	fmt.Fprintf(os.Stderr, format+"\n", a...)
 }
 
-func (ctx *ExecutionContext) LogEf(entry any) {
+func (ctx *State) LogEf(entry any) {
 	if !ctx.PrintSMT {
 		return
 	}

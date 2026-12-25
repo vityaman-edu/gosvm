@@ -8,6 +8,8 @@ import (
 	"github.com/vityaman-edu/gosvm/internal/state"
 )
 
+type State = state.State
+
 type loopInput struct {
 	Function ssa.Function
 	Limit    int
@@ -15,9 +17,9 @@ type loopInput struct {
 }
 
 func loop(input loopInput) error {
-	var scheduler sched.Scheduler[*state.ExecutionContext]
+	var scheduler sched.Scheduler[*State]
 
-	scheduler = sched.NewEisenhowerScheduler(sched.NewBfsEisenhower[*state.ExecutionContext]())
+	scheduler = sched.NewEisenhowerScheduler(sched.NewBfsEisenhower[*State]())
 	scheduler = sched.NewLimitedScheduler(input.Limit, scheduler)
 
 	start := interpreter.Entrypoint(interpreter.InterpreterArgs{

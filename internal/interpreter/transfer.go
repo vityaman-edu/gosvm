@@ -11,14 +11,16 @@ import (
 	gossa "golang.org/x/tools/go/ssa"
 )
 
+type State = state.State
+
 type InterpreterArgs struct {
 	Entry    *gossa.BasicBlock
 	Z3       *smt.Z3
 	PrintSMT bool
 }
 
-func Entrypoint(args InterpreterArgs) state.ExecutionContext {
-	return state.ExecutionContext{
+func Entrypoint(args InterpreterArgs) State {
+	return State{
 		Caller: nil,
 		IP: state.IP{
 			Block:      state.Block{Pred: nil, This: args.Entry},
@@ -31,7 +33,7 @@ func Entrypoint(args InterpreterArgs) state.ExecutionContext {
 	}
 }
 
-func Interpret(ctx *state.ExecutionContext) ([]state.ExecutionContext, error) {
+func Interpret(ctx *State) ([]State, error) {
 	block := ctx.IP.Block.This
 	edgeIndex := slices.Index(block.Preds, ctx.IP.Block.Pred)
 
@@ -72,7 +74,7 @@ func Interpret(ctx *state.ExecutionContext) ([]state.ExecutionContext, error) {
 	return interpretInstr(ctx, terminator)
 }
 
-func interpretPhi(ctx *state.ExecutionContext, instr *gossa.Phi, edgeIndex int) error {
+func interpretPhi(ctx *State, instr *gossa.Phi, edgeIndex int) error {
 	if edgeIndex == -1 {
 		return ssa.Errorf("expected edgeIndex for Phi, got none", instr.Pos())
 	}
@@ -91,7 +93,7 @@ func interpretPhi(ctx *state.ExecutionContext, instr *gossa.Phi, edgeIndex int) 
 }
 
 //nolint:cyclop,gocyclo,funlen // Each SSA instruction type dispatches to its own handler.
-func interpretInstr(ctx *state.ExecutionContext, instr gossa.Instruction) ([]state.ExecutionContext, error) {
+func interpretInstr(ctx *State, instr gossa.Instruction) ([]State, error) {
 	switch instr := instr.(type) {
 	case *gossa.Alloc:
 		return interpretAlloc(ctx, instr)
@@ -170,15 +172,15 @@ func interpretInstr(ctx *state.ExecutionContext, instr gossa.Instruction) ([]sta
 	}
 }
 
-func interpretAlloc(_ *state.ExecutionContext, instr *gossa.Alloc) ([]state.ExecutionContext, error) {
+func interpretAlloc(_ *State, instr *gossa.Alloc) ([]State, error) {
 	return nil, ssa.Errorf("Alloc is not supported", instr.Pos())
 }
 
-func interpretBinOp(ctx *state.ExecutionContext, instr *gossa.BinOp) ([]state.ExecutionContext, error) {
+func interpretBinOp(ctx *State, instr *gossa.BinOp) ([]State, error) {
 	return nil, interpretValue(ctx, instr)
 }
 
-func interpretCall(ctx *state.ExecutionContext, instr *gossa.Call) ([]state.ExecutionContext, error) {
+func interpretCall(ctx *State, instr *gossa.Call) ([]State, error) {
 	callee := instr.Call.StaticCallee()
 	if callee == nil {
 		return nil, ssa.Errorf("Call to statically unknown calee is not supported", instr.Pos())
@@ -207,132 +209,132 @@ func interpretCall(ctx *state.ExecutionContext, instr *gossa.Call) ([]state.Exec
 		frame.Store(param, argV)
 	}
 
-	return []state.ExecutionContext{frame}, nil
+	return []State{frame}, nil
 }
 
 func interpretChangeInterface(
-	_ *state.ExecutionContext,
+	_ *State,
 	instr *gossa.ChangeInterface,
-) ([]state.ExecutionContext, error) {
+) ([]State, error) {
 	return nil, ssa.Errorf("ChangeInterface is not supported", instr.Pos())
 }
 
-func interpretChangeType(_ *state.ExecutionContext, instr *gossa.ChangeType) ([]state.ExecutionContext, error) {
+func interpretChangeType(_ *State, instr *gossa.ChangeType) ([]State, error) {
 	return nil, ssa.Errorf("ChangeType is not supported", instr.Pos())
 }
 
-func interpretConvert(_ *state.ExecutionContext, instr *gossa.Convert) ([]state.ExecutionContext, error) {
+func interpretConvert(_ *State, instr *gossa.Convert) ([]State, error) {
 	return nil, ssa.Errorf("Convert is not supported", instr.Pos())
 }
 
-func interpretDebugRef(_ *state.ExecutionContext, instr *gossa.DebugRef) ([]state.ExecutionContext, error) {
+func interpretDebugRef(_ *State, instr *gossa.DebugRef) ([]State, error) {
 	return nil, ssa.Errorf("DebugRef is not supported", instr.Pos())
 }
 
-func interpretDefer(_ *state.ExecutionContext, instr *gossa.Defer) ([]state.ExecutionContext, error) {
+func interpretDefer(_ *State, instr *gossa.Defer) ([]State, error) {
 	return nil, ssa.Errorf("Defer is not supported", instr.Pos())
 }
 
-func interpretExtract(_ *state.ExecutionContext, instr *gossa.Extract) ([]state.ExecutionContext, error) {
+func interpretExtract(_ *State, instr *gossa.Extract) ([]State, error) {
 	return nil, ssa.Errorf("Extract is not supported", instr.Pos())
 }
 
-func interpretField(_ *state.ExecutionContext, instr *gossa.Field) ([]state.ExecutionContext, error) {
+func interpretField(_ *State, instr *gossa.Field) ([]State, error) {
 	return nil, ssa.Errorf("Field is not supported", instr.Pos())
 }
 
-func interpretFieldAddr(_ *state.ExecutionContext, instr *gossa.FieldAddr) ([]state.ExecutionContext, error) {
+func interpretFieldAddr(_ *State, instr *gossa.FieldAddr) ([]State, error) {
 	return nil, ssa.Errorf("FieldAddr is not supported", instr.Pos())
 }
 
-func interpretGo(_ *state.ExecutionContext, instr *gossa.Go) ([]state.ExecutionContext, error) {
+func interpretGo(_ *State, instr *gossa.Go) ([]State, error) {
 	return nil, ssa.Errorf("Go is not supported", instr.Pos())
 }
 
-func interpretIndex(_ *state.ExecutionContext, instr *gossa.Index) ([]state.ExecutionContext, error) {
+func interpretIndex(_ *State, instr *gossa.Index) ([]State, error) {
 	return nil, ssa.Errorf("Index is not supported", instr.Pos())
 }
 
-func interpretIndexAddr(_ *state.ExecutionContext, instr *gossa.IndexAddr) ([]state.ExecutionContext, error) {
+func interpretIndexAddr(_ *State, instr *gossa.IndexAddr) ([]State, error) {
 	return nil, ssa.Errorf("IndexAddr is not supported", instr.Pos())
 }
 
-func interpretLookup(_ *state.ExecutionContext, instr *gossa.Lookup) ([]state.ExecutionContext, error) {
+func interpretLookup(_ *State, instr *gossa.Lookup) ([]State, error) {
 	return nil, ssa.Errorf("Lookup is not supported", instr.Pos())
 }
 
-func interpretMakeChan(_ *state.ExecutionContext, instr *gossa.MakeChan) ([]state.ExecutionContext, error) {
+func interpretMakeChan(_ *State, instr *gossa.MakeChan) ([]State, error) {
 	return nil, ssa.Errorf("MakeChan is not supported", instr.Pos())
 }
 
-func interpretMakeClosure(_ *state.ExecutionContext, instr *gossa.MakeClosure) ([]state.ExecutionContext, error) {
+func interpretMakeClosure(_ *State, instr *gossa.MakeClosure) ([]State, error) {
 	return nil, ssa.Errorf("MakeClosure is not supported", instr.Pos())
 }
 
-func interpretMakeInterface(ctx *state.ExecutionContext, instr *gossa.MakeInterface) ([]state.ExecutionContext, error) {
+func interpretMakeInterface(ctx *State, instr *gossa.MakeInterface) ([]State, error) {
 	return nil, interpretValue(ctx, instr)
 }
 
-func interpretMakeMap(_ *state.ExecutionContext, instr *gossa.MakeMap) ([]state.ExecutionContext, error) {
+func interpretMakeMap(_ *State, instr *gossa.MakeMap) ([]State, error) {
 	return nil, ssa.Errorf("MakeMap is not supported", instr.Pos())
 }
 
-func interpretMakeSlice(_ *state.ExecutionContext, instr *gossa.MakeSlice) ([]state.ExecutionContext, error) {
+func interpretMakeSlice(_ *State, instr *gossa.MakeSlice) ([]State, error) {
 	return nil, ssa.Errorf("MakeSlice is not supported", instr.Pos())
 }
 
-func interpretMapUpdate(_ *state.ExecutionContext, instr *gossa.MapUpdate) ([]state.ExecutionContext, error) {
+func interpretMapUpdate(_ *State, instr *gossa.MapUpdate) ([]State, error) {
 	return nil, ssa.Errorf("MapUpdate is not supported", instr.Pos())
 }
 
-func interpretMultiConvert(_ *state.ExecutionContext, instr *gossa.MultiConvert) ([]state.ExecutionContext, error) {
+func interpretMultiConvert(_ *State, instr *gossa.MultiConvert) ([]State, error) {
 	return nil, ssa.Errorf("MultiConvert is not supported", instr.Pos())
 }
 
-func interpretNext(_ *state.ExecutionContext, instr *gossa.Next) ([]state.ExecutionContext, error) {
+func interpretNext(_ *State, instr *gossa.Next) ([]State, error) {
 	return nil, ssa.Errorf("Next is not supported", instr.Pos())
 }
 
-func interpretRange(_ *state.ExecutionContext, instr *gossa.Range) ([]state.ExecutionContext, error) {
+func interpretRange(_ *State, instr *gossa.Range) ([]State, error) {
 	return nil, ssa.Errorf("Range is not supported", instr.Pos())
 }
 
-func interpretRunDefers(_ *state.ExecutionContext, instr *gossa.RunDefers) ([]state.ExecutionContext, error) {
+func interpretRunDefers(_ *State, instr *gossa.RunDefers) ([]State, error) {
 	return nil, ssa.Errorf("RunDefers is not supported", instr.Pos())
 }
 
-func interpretSelect(_ *state.ExecutionContext, instr *gossa.Select) ([]state.ExecutionContext, error) {
+func interpretSelect(_ *State, instr *gossa.Select) ([]State, error) {
 	return nil, ssa.Errorf("Select is not supported", instr.Pos())
 }
 
-func interpretSend(_ *state.ExecutionContext, instr *gossa.Send) ([]state.ExecutionContext, error) {
+func interpretSend(_ *State, instr *gossa.Send) ([]State, error) {
 	return nil, ssa.Errorf("Send is not supported", instr.Pos())
 }
 
-func interpretSlice(_ *state.ExecutionContext, instr *gossa.Slice) ([]state.ExecutionContext, error) {
+func interpretSlice(_ *State, instr *gossa.Slice) ([]State, error) {
 	return nil, ssa.Errorf("Slice is not supported", instr.Pos())
 }
 
 func interpretSliceToArrayPointer(
-	_ *state.ExecutionContext,
+	_ *State,
 	instr *gossa.SliceToArrayPointer,
-) ([]state.ExecutionContext, error) {
+) ([]State, error) {
 	return nil, ssa.Errorf("SliceToArrayPointer is not supported", instr.Pos())
 }
 
-func interpretStore(_ *state.ExecutionContext, instr *gossa.Store) ([]state.ExecutionContext, error) {
+func interpretStore(_ *State, instr *gossa.Store) ([]State, error) {
 	return nil, ssa.Errorf("Store is not supported", instr.Pos())
 }
 
-func interpretTypeAssert(_ *state.ExecutionContext, instr *gossa.TypeAssert) ([]state.ExecutionContext, error) {
+func interpretTypeAssert(_ *State, instr *gossa.TypeAssert) ([]State, error) {
 	return nil, ssa.Errorf("TypeAssert is not supported", instr.Pos())
 }
 
-func interpretUnOp(ctx *state.ExecutionContext, instr *gossa.UnOp) ([]state.ExecutionContext, error) {
+func interpretUnOp(ctx *State, instr *gossa.UnOp) ([]State, error) {
 	return nil, interpretValue(ctx, instr)
 }
 
-func interpretValue(ctx *state.ExecutionContext, instr gossa.Value) error {
+func interpretValue(ctx *State, instr gossa.Value) error {
 	value, err := translateValue(ctx, instr)
 	if err != nil {
 		return err
@@ -343,7 +345,7 @@ func interpretValue(ctx *state.ExecutionContext, instr gossa.Value) error {
 	return nil
 }
 
-func translateValue(ctx *state.ExecutionContext, instr gossa.Value) (z3.Value, error) {
+func translateValue(ctx *State, instr gossa.Value) (z3.Value, error) {
 	locals := ctx.Locals
 
 	value, err := ctx.Z3.TranslateValue(instr, locals)
@@ -354,7 +356,7 @@ func translateValue(ctx *state.ExecutionContext, instr gossa.Value) (z3.Value, e
 	return value, nil
 }
 
-func interpretIf(ctx *state.ExecutionContext, instr *gossa.If) ([]state.ExecutionContext, error) {
+func interpretIf(ctx *State, instr *gossa.If) ([]State, error) {
 	condV, err := translateValue(ctx, instr.Cond)
 	if err != nil {
 		return nil, err
@@ -375,23 +377,23 @@ func interpretIf(ctx *state.ExecutionContext, instr *gossa.If) ([]state.Executio
 	brElse.PC = ctx.Z3.Simplify(brElse.PC.And(cond.Not()))
 	brElse.IP.GoTo(succs[1])
 
-	return []state.ExecutionContext{brThen, brElse}, nil
+	return []State{brThen, brElse}, nil
 }
 
-func interpretJump(ctx *state.ExecutionContext, _ *gossa.Jump) ([]state.ExecutionContext, error) {
+func interpretJump(ctx *State, _ *gossa.Jump) ([]State, error) {
 	succs := ctx.IP.Block.This.Succs
 
 	then := ctx.Clone()
 	then.IP.GoTo(succs[0])
 
-	return []state.ExecutionContext{then}, nil
+	return []State{then}, nil
 }
 
-func interpretPanic(_ *state.ExecutionContext, _ *gossa.Panic) ([]state.ExecutionContext, error) {
-	return []state.ExecutionContext{}, nil
+func interpretPanic(_ *State, _ *gossa.Panic) ([]State, error) {
+	return []State{}, nil
 }
 
-func interpretReturn(ctx *state.ExecutionContext, instr *gossa.Return) ([]state.ExecutionContext, error) {
+func interpretReturn(ctx *State, instr *gossa.Return) ([]State, error) {
 	caller := ctx.Caller
 
 	if caller == nil {
@@ -423,5 +425,5 @@ func interpretReturn(ctx *state.ExecutionContext, instr *gossa.Return) ([]state.
 	resume.IP.InstrIndex++
 	resume.PC = ctx.PC
 
-	return []state.ExecutionContext{resume}, nil
+	return []State{resume}, nil
 }

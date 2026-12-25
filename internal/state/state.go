@@ -9,8 +9,8 @@ import (
 )
 
 //nolint:govet // do not really care
-type ExecutionContext struct {
-	Caller   *ExecutionContext
+type State struct {
+	Caller   *State
 	IP       IP
 	Locals   map[ssa.Value]z3.Value
 	PC       z3.Bool // Path Condition
@@ -18,8 +18,8 @@ type ExecutionContext struct {
 	PrintSMT bool
 }
 
-func (ctx *ExecutionContext) Clone() ExecutionContext {
-	return ExecutionContext{
+func (ctx *State) Clone() State {
+	return State{
 		Caller:   ctx.Caller,
 		IP:       ctx.IP,
 		Locals:   maps.Clone(ctx.Locals),
@@ -29,11 +29,11 @@ func (ctx *ExecutionContext) Clone() ExecutionContext {
 	}
 }
 
-func (ctx *ExecutionContext) ShallowClone() ExecutionContext {
+func (ctx *State) ShallowClone() State {
 	return *ctx
 }
 
-func (ctx *ExecutionContext) Store(ssaV ssa.Value, z3V z3.Value) {
+func (ctx *State) Store(ssaV ssa.Value, z3V z3.Value) {
 	locals := ctx.Locals
 	z3V = ctx.Z3.Simplify(z3V)
 	locals[ssaV] = z3V
