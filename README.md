@@ -49,7 +49,7 @@ go build -o ./gosvm ./cmd/gosvm
 ./gosvm -function simpleLoop < internal/examples/hw1/test_functions.go
 
 # See interpretation
-./gosvm -function simpleLoop -print-smt < internal/examples/hw1/test_functions.go
+./gosvm -function simpleLoop -seed 2 -limit 16 -print-smt < internal/examples/hw1/test_functions.go
 ```
 
 ## Learning

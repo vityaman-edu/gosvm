@@ -18,10 +18,12 @@ func ParseText() string {
 }
 
 func main() {
-	const defaultLimit = 128
+	defaultLimit := 128
+	defaultSeed := uint64(1)
 
 	function := flag.String("function", "", "function name to analyze")
 	limit := flag.Int("limit", defaultLimit, "maximum number of scheduler polls")
+	seed := flag.Uint64("seed", defaultSeed, "random seed")
 	printSSA := flag.Bool("print-ssa", false, "print SSA to stderr")
 	printSMT := flag.Bool("print-smt", false, "print SMT to stderr")
 
@@ -31,6 +33,7 @@ func main() {
 		Text:     ParseText(),
 		Function: *function,
 		Limit:    *limit,
+		Seed:     *seed,
 		PrintSSA: *printSSA,
 		PrintSMT: *printSMT,
 	})
