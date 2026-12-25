@@ -1,0 +1,111 @@
+package interpreter
+
+import (
+	"github.com/ebukreev/go-z3/z3"
+	"github.com/vityaman-edu/gosvm/internal/ssa"
+	gossa "golang.org/x/tools/go/ssa"
+)
+
+func interpretJump(state *State, _ *gossa.Jump) ([]State, error) {
+	succs := state.Succs()
+
+	then := state.Clone()
+	then.IP.GoTo(succs[0])
+
+	return []State{*then}, nil
+}
+
+func interpretIf(state *State, instr *gossa.If) ([]State, error) {
+	condV, err := translateValue(state, instr.Cond)
+	if err != nil {
+		return nil, err
+	}
+
+	cond, okk := condV.(z3.Bool)
+	if !okk {
+		return nil, ssa.Errorf("expected Bool If condition, got %s", instr.Pos(), cond.Sort())
+	}
+
+	succs := state.Succs()
+
+	brThen := state.Clone()
+	brThen.PC = state.Z3.Simplify(brThen.PC.And(cond))
+	brThen.IP.GoTo(succs[0])
+
+	brElse := state.Clone()
+	brElse.PC = state.Z3.Simplify(brElse.PC.And(cond.Not()))
+	brElse.IP.GoTo(succs[1])
+
+	return []State{*brThen, *brElse}, nil
+}
+
+func interpretCall(state *State, instr *gossa.Call) ([]State, error) {
+	callee := instr.Call.StaticCallee()
+	if callee == nil {
+		return nil, ssa.Errorf("Call to statically unknown calee is not supported", instr.Pos())
+	}
+
+	frame := state.Clone()
+	frame.Caller = state
+	frame.Locals = NewLocals()
+	frame.IP.GoTo(ssa.Function{Go: callee}.Entry())
+
+	params := callee.Params
+	args := instr.Call.Args
+
+	if len(params) != len(args) {
+		return nil, ssa.Errorf("Call arguments count mismatch, expected %s, got %s", instr.Pos(), len(params), len(args))
+	}
+
+	for index := range args {
+		param, arg := params[index], args[index]
+
+		argV, err := translateValue(state, arg)
+		if err != nil {
+			return nil, err
+		}
+
+		frame.Store(param, argV)
+	}
+
+	return []State{*frame}, nil
+}
+
+func interpretReturn(state *State, instr *gossa.Return) ([]State, error) {
+	caller := state.Caller
+
+	if caller == nil {
+		return []State{*Exit(state)}, nil
+	}
+
+	callee, ok := caller.IP.Instr().(*gossa.Call)
+	if !ok {
+		return nil, ssa.Errorf("Return not to callee: wtf?!", instr.Pos())
+	}
+
+	if 1 < len(instr.Results) {
+		return nil, ssa.Errorf("Multiple return values are not supported", instr.Pos())
+	}
+
+	resume := caller.Clone()
+
+	if len(instr.Results) == 1 {
+		ssaV := instr.Results[0]
+
+		smtV, err := translateValue(state, ssaV)
+		if err != nil {
+			return nil, err
+		}
+
+		resume.Store(callee, smtV)
+	}
+
+	resume.IP.Inc()
+	resume.PC = state.PC
+
+	return []State{*resume}, nil
+}
+
+func interpretPanic(state *State, _ *gossa.Panic) ([]State, error) {
+	return []State{*Exit(state)}, nil
+}
