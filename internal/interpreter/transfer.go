@@ -156,7 +156,7 @@ func interpretCall(state *State, instr *gossa.Call) ([]State, error) {
 
 	frame := state.Clone()
 	frame.Caller = state
-	frame.ClearLocals()
+	frame.Locals = NewLocals()
 	frame.IP.GoTo(ssa.Function{Go: callee}.Entry())
 
 	params := callee.Params
@@ -314,7 +314,7 @@ func interpretValue(state *State, instr gossa.Value) error {
 }
 
 func translateValue(state *State, instr gossa.Value) (z3.Value, error) {
-	locals := state.Locals()
+	locals := state.Locals
 
 	value, err := state.Z3.TranslateValue(instr, locals)
 	if err != nil {

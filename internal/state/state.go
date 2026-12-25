@@ -1,7 +1,6 @@
 package state
 
 import (
-	"maps"
 	"slices"
 
 	"github.com/ebukreev/go-z3/z3"
@@ -13,7 +12,7 @@ import (
 type State struct {
 	Caller   *State
 	IP       IP
-	locals   map[ssa.Value]z3.Value
+	Locals   Locals
 	PC       z3.Bool // Path Condition
 	Z3       *smt.Z3
 	printSMT bool
@@ -27,7 +26,7 @@ func Entrypoint(entry *ssa.BasicBlock, solver *smt.Z3, printSMT bool) *State {
 			this:       entry,
 			instrIndex: 0,
 		},
-		locals:   make(map[ssa.Value]z3.Value),
+		Locals:   NewLocals(),
 		PC:       solver.Bool(true),
 		Z3:       solver,
 		printSMT: printSMT,
@@ -72,23 +71,15 @@ func (state *State) Clone() *State {
 	return &State{
 		Caller:   state.Caller,
 		IP:       state.IP,
-		locals:   maps.Clone(state.locals),
+		Locals:   state.Locals.Clone(),
 		PC:       state.PC,
 		Z3:       state.Z3,
 		printSMT: state.printSMT,
 	}
 }
 
-func (state *State) Locals() Locals {
-	return state.locals
-}
-
-func (state *State) ClearLocals() {
-	state.locals = make(map[ssa.Value]z3.Value)
-}
-
 func (state *State) Store(ssaV ssa.Value, z3V z3.Value) {
-	locals := state.locals
+	locals := state.Locals
 	z3V = state.Z3.Simplify(z3V)
 	locals[ssaV] = z3V
 	state.LogEf(SmtLocalStoreLogEntry{Block: state.IP.this, SsaValue: ssaV, SmtValue: z3V})
