@@ -14,4 +14,10 @@
 4. Do not implement everything by you own. Work with a human in
    a lockstep.
 
-5. Prefer native Zed editor tools over shell commands.
+5. Prefer native Zed editor tools over shell commands such as
+   `diagnostics`, `fetch`, `find_path`, `grep`, `list_directory`,
+   `read_file`, `search_web`, `copy_path`, `create_directory`,
+   `delete_path`, `edit_file`, `move_path`, `write_file`,
+   `terminal`, `skill`, `spawn_agent`.
+
+6. See also `docs/ai/gopls.md`.

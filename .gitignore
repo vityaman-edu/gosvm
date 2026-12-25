@@ -34,3 +34,6 @@ go.work.sum
 
 # Build
 /gosvm
+
+# AI
+docs/ai/gopls.md

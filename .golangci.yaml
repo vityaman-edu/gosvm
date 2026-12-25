@@ -44,6 +44,9 @@ linters:
     nolintlint:
       require-explanation: true
       require-specific: true
+    wrapcheck:
+      extra-ignore-sigs:
+        - .ErrorVf(
   exclusions:
     presets: []
     warn-unused: false

@@ -1,0 +1,10 @@
+{
+  "context_servers": {
+    "gopls": {
+      "enabled": true,
+      "command": "gopls",
+      "args": ["mcp"],
+      "env": {},
+    },
+  },
+}
