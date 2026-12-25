@@ -30,6 +30,10 @@ func loop(input loopInput) error {
 			break
 		}
 
+		if pred.IsExit() {
+			continue
+		}
+
 		// dump false path prunning
 		if v, isLiteral := pred.PC.AsBool(); isLiteral && !v {
 			continue

@@ -2,7 +2,6 @@ package interpreter
 
 import (
 	"fmt"
-	"slices"
 
 	"github.com/ebukreev/go-z3/z3"
 	"github.com/vityaman-edu/gosvm/internal/smt"
@@ -17,67 +16,33 @@ type InterpreterArgs struct {
 }
 
 func Interpret(state *State) ([]State, error) {
-	block := state.IP.Block.This
-	edgeIndex := slices.Index(block.Preds, state.IP.Block.Pred)
-
-	first := state.IP.InstrIndex
-	last := len(block.Instrs) - 1
-
-	body := block.Instrs[first:last]
-	terminator := block.Instrs[last]
+	block := state.Block()
 
 	state.LogEf(SsaEntryLogEntry{Block: block, PathCondition: state.PC})
 
-	for _, instr := range body {
+	for {
+		instr := state.IP.Instr()
+
 		state.LogEf(SsaInstrLogEntry{Block: block, Instr: instr})
 
-		switch instr := instr.(type) {
-		case *gossa.Phi:
-			err := interpretPhi(state, instr, edgeIndex)
-			if err != nil {
-				return nil, err
-			}
-
-		default:
-			nxt, err := interpretInstr(state, instr)
-			if err != nil {
-				return nil, err
-			}
-
-			if len(nxt) != 0 {
-				return nxt, nil
-			}
+		nxt, err := interpretInstr(state, instr)
+		if err != nil {
+			return nil, err
 		}
 
-		state.IP.InstrIndex++
+		if len(nxt) != 0 {
+			return nxt, nil
+		}
+
+		state.IP.Inc()
 	}
-
-	state.LogEf(SsaInstrLogEntry{Block: block, Instr: terminator})
-
-	return interpretInstr(state, terminator)
-}
-
-func interpretPhi(state *State, instr *gossa.Phi, edgeIndex int) error {
-	if edgeIndex == -1 {
-		return ssa.Errorf("expected edgeIndex for Phi, got none", instr.Pos())
-	}
-
-	target := instr
-	source := instr.Edges[edgeIndex]
-
-	value, err := translateValue(state, source)
-	if err != nil {
-		return fmt.Errorf("translate phi operand: %w", err)
-	}
-
-	state.Store(target, value)
-
-	return nil
 }
 
 //nolint:cyclop,gocyclo,funlen // Each SSA instruction type dispatches to its own handler.
 func interpretInstr(state *State, instr gossa.Instruction) ([]State, error) {
 	switch instr := instr.(type) {
+	case *gossa.Phi:
+		return interpretPhi(state, instr)
 	case *gossa.Alloc:
 		return interpretAlloc(state, instr)
 	case *gossa.BinOp:
@@ -155,6 +120,26 @@ func interpretInstr(state *State, instr gossa.Instruction) ([]State, error) {
 	}
 }
 
+func interpretPhi(state *State, instr *gossa.Phi) ([]State, error) {
+	edgeIndex := state.EdgeIndex()
+
+	if edgeIndex == -1 {
+		return nil, ssa.Errorf("expected edgeIndex for Phi, got none", instr.Pos())
+	}
+
+	target := instr
+	source := instr.Edges[edgeIndex]
+
+	value, err := translateValue(state, source)
+	if err != nil {
+		return nil, fmt.Errorf("translate phi operand: %w", err)
+	}
+
+	state.Store(target, value)
+
+	return nil, nil
+}
+
 func interpretAlloc(_ *State, instr *gossa.Alloc) ([]State, error) {
 	return nil, ssa.Errorf("Alloc is not supported", instr.Pos())
 }
@@ -171,7 +156,7 @@ func interpretCall(state *State, instr *gossa.Call) ([]State, error) {
 
 	frame := state.ShallowClone()
 	frame.Caller = state
-	frame.Locals = make(map[gossa.Value]z3.Value)
+	frame.ClearLocals()
 	frame.IP.GoTo(ssa.Function{Go: callee}.Entry())
 
 	params := callee.Params
@@ -329,7 +314,7 @@ func interpretValue(state *State, instr gossa.Value) error {
 }
 
 func translateValue(state *State, instr gossa.Value) (z3.Value, error) {
-	locals := state.Locals
+	locals := state.Locals()
 
 	value, err := state.Z3.TranslateValue(instr, locals)
 	if err != nil {
@@ -350,7 +335,7 @@ func interpretIf(state *State, instr *gossa.If) ([]State, error) {
 		return nil, ssa.Errorf("expected Bool If condition, got %s", instr.Pos(), cond.Sort())
 	}
 
-	succs := state.IP.Block.This.Succs
+	succs := state.Succs()
 
 	brThen := state.Clone()
 	brThen.PC = state.Z3.Simplify(brThen.PC.And(cond))
@@ -360,16 +345,16 @@ func interpretIf(state *State, instr *gossa.If) ([]State, error) {
 	brElse.PC = state.Z3.Simplify(brElse.PC.And(cond.Not()))
 	brElse.IP.GoTo(succs[1])
 
-	return []State{brThen, brElse}, nil
+	return []State{*brThen, *brElse}, nil
 }
 
 func interpretJump(state *State, _ *gossa.Jump) ([]State, error) {
-	succs := state.IP.Block.This.Succs
+	succs := state.Succs()
 
 	then := state.Clone()
 	then.IP.GoTo(succs[0])
 
-	return []State{then}, nil
+	return []State{*then}, nil
 }
 
 func interpretPanic(_ *State, _ *gossa.Panic) ([]State, error) {
@@ -380,7 +365,7 @@ func interpretReturn(state *State, instr *gossa.Return) ([]State, error) {
 	caller := state.Caller
 
 	if caller == nil {
-		return nil, nil
+		return []State{*Exit(state)}, nil
 	}
 
 	callee, ok := caller.IP.Instr().(*gossa.Call)
@@ -405,8 +390,8 @@ func interpretReturn(state *State, instr *gossa.Return) ([]State, error) {
 		resume.Store(callee, smtV)
 	}
 
-	resume.IP.InstrIndex++
+	resume.IP.Inc()
 	resume.PC = state.PC
 
-	return []State{resume}, nil
+	return []State{*resume}, nil
 }

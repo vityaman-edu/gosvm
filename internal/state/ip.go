@@ -2,22 +2,23 @@ package state
 
 import "golang.org/x/tools/go/ssa"
 
-type Block struct {
-	Pred *ssa.BasicBlock
-	This *ssa.BasicBlock
-}
-
 type IP struct {
-	Block      Block
-	InstrIndex int
+	pred       *ssa.BasicBlock
+	this       *ssa.BasicBlock
+	instrIndex int
 }
 
 func (pc *IP) GoTo(this *ssa.BasicBlock) {
-	pc.Block = Block{Pred: pc.Block.This, This: this}
-	pc.InstrIndex = 0
+	pc.pred = pc.this
+	pc.this = this
+	pc.instrIndex = 0
 }
 
 //nolint:ireturn // no other way
 func (pc *IP) Instr() ssa.Instruction {
-	return pc.Block.This.Instrs[pc.InstrIndex]
+	return pc.this.Instrs[pc.instrIndex]
+}
+
+func (pc *IP) Inc() {
+	pc.instrIndex++
 }

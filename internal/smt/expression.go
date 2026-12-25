@@ -332,7 +332,7 @@ func (z *Z3) translateBuiltin(v *gossa.Builtin, _ Symbols) (z3.Value, error) {
 }
 
 func (z *Z3) translateCall(v *gossa.Call, symbols Symbols) (z3.Value, error) {
-	if cached, ok := symbols[v]; ok {
+	if cached, ok := symbols.Get(v); ok {
 		return cached, nil
 	}
 
@@ -465,7 +465,7 @@ func (z *Z3) translateNext(v *gossa.Next, _ Symbols) (z3.Value, error) {
 }
 
 func (z *Z3) translateParameter(parameter *gossa.Parameter, symbols Symbols) (z3.Value, error) {
-	if cached, ok := symbols[parameter]; ok {
+	if cached, ok := symbols.Get(parameter); ok {
 		return cached, nil
 	}
 
@@ -490,13 +490,13 @@ func (z *Z3) translateParameter(parameter *gossa.Parameter, symbols Symbols) (z3
 	}
 
 	x := z.ctx.Const(parameter.Name(), sort)
-	symbols[parameter] = x
+	symbols.Set(parameter, x)
 
 	return x, nil
 }
 
 func (z *Z3) translatePhi(v *gossa.Phi, symbols Symbols) (z3.Value, error) {
-	if cached, ok := symbols[v]; ok {
+	if cached, ok := symbols.Get(v); ok {
 		return cached, nil
 	}
 

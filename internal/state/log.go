@@ -43,7 +43,7 @@ func Logf(format string, a ...any) {
 }
 
 func (state *State) LogEf(entry any) {
-	if !state.PrintSMT {
+	if !state.printSMT {
 		return
 	}
 
