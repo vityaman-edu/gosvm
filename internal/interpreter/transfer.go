@@ -20,28 +20,28 @@ type InterpreterArgs struct {
 func Entrypoint(args InterpreterArgs) state.ExecutionContext {
 	return state.ExecutionContext{
 		Caller: nil,
-		PC: state.ProgramCounter{
+		IP: state.IP{
 			Block:      state.Block{Pred: nil, This: args.Entry},
 			InstrIndex: 0,
 		},
-		Locals:        make(map[gossa.Value]z3.Value),
-		PathCondition: args.Z3.Bool(true),
-		Z3:            args.Z3,
-		PrintSMT:      args.PrintSMT,
+		Locals:   make(map[gossa.Value]z3.Value),
+		PC:       args.Z3.Bool(true),
+		Z3:       args.Z3,
+		PrintSMT: args.PrintSMT,
 	}
 }
 
 func Interpret(ctx *state.ExecutionContext) ([]state.ExecutionContext, error) {
-	block := ctx.PC.Block.This
-	edgeIndex := slices.Index(block.Preds, ctx.PC.Block.Pred)
+	block := ctx.IP.Block.This
+	edgeIndex := slices.Index(block.Preds, ctx.IP.Block.Pred)
 
-	first := ctx.PC.InstrIndex
+	first := ctx.IP.InstrIndex
 	last := len(block.Instrs) - 1
 
 	body := block.Instrs[first:last]
 	terminator := block.Instrs[last]
 
-	ctx.LogEf(state.SsaEntryLogEntry{Block: block, PathCondition: ctx.PathCondition})
+	ctx.LogEf(state.SsaEntryLogEntry{Block: block, PathCondition: ctx.PC})
 
 	for _, instr := range body {
 		ctx.LogEf(state.SsaInstrLogEntry{Block: block, Instr: instr})
@@ -64,7 +64,7 @@ func Interpret(ctx *state.ExecutionContext) ([]state.ExecutionContext, error) {
 			}
 		}
 
-		ctx.PC.InstrIndex++
+		ctx.IP.InstrIndex++
 	}
 
 	ctx.LogEf(state.SsaInstrLogEntry{Block: block, Instr: terminator})
@@ -187,7 +187,7 @@ func interpretCall(ctx *state.ExecutionContext, instr *gossa.Call) ([]state.Exec
 	frame := ctx.ShallowClone()
 	frame.Caller = ctx
 	frame.Locals = make(map[gossa.Value]z3.Value)
-	frame.PC.GoTo(ssa.Function{Go: callee}.Entry())
+	frame.IP.GoTo(ssa.Function{Go: callee}.Entry())
 
 	params := callee.Params
 	args := instr.Call.Args
@@ -365,24 +365,24 @@ func interpretIf(ctx *state.ExecutionContext, instr *gossa.If) ([]state.Executio
 		return nil, ssa.Errorf("expected Bool If condition, got %s", instr.Pos(), cond.Sort())
 	}
 
-	succs := ctx.PC.Block.This.Succs
+	succs := ctx.IP.Block.This.Succs
 
 	brThen := ctx.Clone()
-	brThen.PathCondition = ctx.Z3.Simplify(brThen.PathCondition.And(cond))
-	brThen.PC.GoTo(succs[0])
+	brThen.PC = ctx.Z3.Simplify(brThen.PC.And(cond))
+	brThen.IP.GoTo(succs[0])
 
 	brElse := ctx.Clone()
-	brElse.PathCondition = ctx.Z3.Simplify(brElse.PathCondition.And(cond.Not()))
-	brElse.PC.GoTo(succs[1])
+	brElse.PC = ctx.Z3.Simplify(brElse.PC.And(cond.Not()))
+	brElse.IP.GoTo(succs[1])
 
 	return []state.ExecutionContext{brThen, brElse}, nil
 }
 
 func interpretJump(ctx *state.ExecutionContext, _ *gossa.Jump) ([]state.ExecutionContext, error) {
-	succs := ctx.PC.Block.This.Succs
+	succs := ctx.IP.Block.This.Succs
 
 	then := ctx.Clone()
-	then.PC.GoTo(succs[0])
+	then.IP.GoTo(succs[0])
 
 	return []state.ExecutionContext{then}, nil
 }
@@ -398,7 +398,7 @@ func interpretReturn(ctx *state.ExecutionContext, instr *gossa.Return) ([]state.
 		return nil, nil
 	}
 
-	callee, ok := caller.PC.Instr().(*gossa.Call)
+	callee, ok := caller.IP.Instr().(*gossa.Call)
 	if !ok {
 		return nil, ssa.Errorf("Return not to callee: wtf?!", instr.Pos())
 	}
@@ -420,8 +420,8 @@ func interpretReturn(ctx *state.ExecutionContext, instr *gossa.Return) ([]state.
 		resume.Store(callee, smtV)
 	}
 
-	resume.PC.InstrIndex++
-	resume.PathCondition = ctx.PathCondition
+	resume.IP.InstrIndex++
+	resume.PC = ctx.PC
 
 	return []state.ExecutionContext{resume}, nil
 }

@@ -35,7 +35,7 @@ func loop(input loopInput) error {
 		}
 
 		// dump false path prunning
-		if v, isLiteral := pred.PathCondition.AsBool(); isLiteral && !v {
+		if v, isLiteral := pred.PC.AsBool(); isLiteral && !v {
 			continue
 		}
 

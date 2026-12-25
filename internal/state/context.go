@@ -8,44 +8,24 @@ import (
 	"golang.org/x/tools/go/ssa"
 )
 
-type Block struct {
-	Pred *ssa.BasicBlock
-	This *ssa.BasicBlock
-}
-
-type ProgramCounter struct {
-	Block      Block
-	InstrIndex int
-}
-
 //nolint:govet // do not really care
 type ExecutionContext struct {
-	Caller        *ExecutionContext
-	PC            ProgramCounter
-	Locals        map[ssa.Value]z3.Value
-	PathCondition z3.Bool
-	Z3            *smt.Z3
-	PrintSMT      bool
-}
-
-func (pc *ProgramCounter) GoTo(this *ssa.BasicBlock) {
-	pc.Block = Block{Pred: pc.Block.This, This: this}
-	pc.InstrIndex = 0
-}
-
-//nolint:ireturn // no other way
-func (pc *ProgramCounter) Instr() ssa.Instruction {
-	return pc.Block.This.Instrs[pc.InstrIndex]
+	Caller   *ExecutionContext
+	IP       IP
+	Locals   map[ssa.Value]z3.Value
+	PC       z3.Bool // Path Condition
+	Z3       *smt.Z3
+	PrintSMT bool
 }
 
 func (ctx *ExecutionContext) Clone() ExecutionContext {
 	return ExecutionContext{
-		Caller:        ctx.Caller,
-		PC:            ctx.PC,
-		Locals:        maps.Clone(ctx.Locals),
-		PathCondition: ctx.PathCondition,
-		Z3:            ctx.Z3,
-		PrintSMT:      ctx.PrintSMT,
+		Caller:   ctx.Caller,
+		IP:       ctx.IP,
+		Locals:   maps.Clone(ctx.Locals),
+		PC:       ctx.PC,
+		Z3:       ctx.Z3,
+		PrintSMT: ctx.PrintSMT,
 	}
 }
 
@@ -57,5 +37,5 @@ func (ctx *ExecutionContext) Store(ssaV ssa.Value, z3V z3.Value) {
 	locals := ctx.Locals
 	z3V = ctx.Z3.Simplify(z3V)
 	locals[ssaV] = z3V
-	ctx.LogEf(SmtLocalStoreLogEntry{Block: ctx.PC.Block.This, SsaValue: ssaV, SmtValue: z3V})
+	ctx.LogEf(SmtLocalStoreLogEntry{Block: ctx.IP.Block.This, SsaValue: ssaV, SmtValue: z3V})
 }
