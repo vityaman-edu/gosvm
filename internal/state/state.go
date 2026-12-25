@@ -79,10 +79,6 @@ func (state *State) Clone() *State {
 	}
 }
 
-func (state *State) ShallowClone() State {
-	return *state
-}
-
 func (state *State) Locals() Locals {
 	return state.locals
 }

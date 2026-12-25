@@ -154,7 +154,7 @@ func interpretCall(state *State, instr *gossa.Call) ([]State, error) {
 		return nil, ssa.Errorf("Call to statically unknown calee is not supported", instr.Pos())
 	}
 
-	frame := state.ShallowClone()
+	frame := state.Clone()
 	frame.Caller = state
 	frame.ClearLocals()
 	frame.IP.GoTo(ssa.Function{Go: callee}.Entry())
@@ -177,7 +177,7 @@ func interpretCall(state *State, instr *gossa.Call) ([]State, error) {
 		frame.Store(param, argV)
 	}
 
-	return []State{frame}, nil
+	return []State{*frame}, nil
 }
 
 func interpretChangeInterface(
