@@ -16,20 +16,6 @@ type InterpreterArgs struct {
 	PrintSMT bool
 }
 
-func Entrypoint(args InterpreterArgs) State {
-	return State{
-		Caller: nil,
-		IP: IP{
-			Block:      Block{Pred: nil, This: args.Entry},
-			InstrIndex: 0,
-		},
-		Locals:   make(map[gossa.Value]z3.Value),
-		PC:       args.Z3.Bool(true),
-		Z3:       args.Z3,
-		PrintSMT: args.PrintSMT,
-	}
-}
-
 func Interpret(state *State) ([]State, error) {
 	block := state.IP.Block.This
 	edgeIndex := slices.Index(block.Preds, state.IP.Block.Pred)

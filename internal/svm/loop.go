@@ -22,13 +22,7 @@ func loop(input loopInput) error {
 	scheduler = sched.NewEisenhowerScheduler(sched.NewBfsEisenhower[*State]())
 	scheduler = sched.NewLimitedScheduler(input.Limit, scheduler)
 
-	start := interpreter.Entrypoint(interpreter.InterpreterArgs{
-		Entry:    input.Function.Entry(),
-		Z3:       smt.NewZ3(),
-		PrintSMT: input.PrintSMT,
-	})
-
-	scheduler.Submit(&start)
+	scheduler.Submit(state.Entrypoint(input.Function.Entry(), smt.NewZ3(), input.PrintSMT))
 
 	for {
 		pred, ok := scheduler.Poll()

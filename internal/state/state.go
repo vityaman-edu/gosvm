@@ -18,6 +18,20 @@ type State struct {
 	PrintSMT bool
 }
 
+func Entrypoint(entry *ssa.BasicBlock, solver *smt.Z3, printSMT bool) *State {
+	return &State{
+		Caller: nil,
+		IP: IP{
+			Block:      Block{Pred: nil, This: entry},
+			InstrIndex: 0,
+		},
+		Locals:   make(map[ssa.Value]z3.Value),
+		PC:       solver.Bool(true),
+		Z3:       solver,
+		PrintSMT: printSMT,
+	}
+}
+
 func (state *State) Clone() State {
 	return State{
 		Caller:   state.Caller,
