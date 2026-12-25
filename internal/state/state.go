@@ -18,24 +18,24 @@ type State struct {
 	PrintSMT bool
 }
 
-func (ctx *State) Clone() State {
+func (state *State) Clone() State {
 	return State{
-		Caller:   ctx.Caller,
-		IP:       ctx.IP,
-		Locals:   maps.Clone(ctx.Locals),
-		PC:       ctx.PC,
-		Z3:       ctx.Z3,
-		PrintSMT: ctx.PrintSMT,
+		Caller:   state.Caller,
+		IP:       state.IP,
+		Locals:   maps.Clone(state.Locals),
+		PC:       state.PC,
+		Z3:       state.Z3,
+		PrintSMT: state.PrintSMT,
 	}
 }
 
-func (ctx *State) ShallowClone() State {
-	return *ctx
+func (state *State) ShallowClone() State {
+	return *state
 }
 
-func (ctx *State) Store(ssaV ssa.Value, z3V z3.Value) {
-	locals := ctx.Locals
-	z3V = ctx.Z3.Simplify(z3V)
+func (state *State) Store(ssaV ssa.Value, z3V z3.Value) {
+	locals := state.Locals
+	z3V = state.Z3.Simplify(z3V)
 	locals[ssaV] = z3V
-	ctx.LogEf(SmtLocalStoreLogEntry{Block: ctx.IP.Block.This, SsaValue: ssaV, SmtValue: z3V})
+	state.LogEf(SmtLocalStoreLogEntry{Block: state.IP.Block.This, SsaValue: ssaV, SmtValue: z3V})
 }

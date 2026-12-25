@@ -7,11 +7,8 @@ import (
 	"github.com/ebukreev/go-z3/z3"
 	"github.com/vityaman-edu/gosvm/internal/smt"
 	"github.com/vityaman-edu/gosvm/internal/ssa"
-	"github.com/vityaman-edu/gosvm/internal/state"
 	gossa "golang.org/x/tools/go/ssa"
 )
-
-type State = state.State
 
 type InterpreterArgs struct {
 	Entry    *gossa.BasicBlock
@@ -22,8 +19,8 @@ type InterpreterArgs struct {
 func Entrypoint(args InterpreterArgs) State {
 	return State{
 		Caller: nil,
-		IP: state.IP{
-			Block:      state.Block{Pred: nil, This: args.Entry},
+		IP: IP{
+			Block:      Block{Pred: nil, This: args.Entry},
 			InstrIndex: 0,
 		},
 		Locals:   make(map[gossa.Value]z3.Value),
@@ -33,30 +30,30 @@ func Entrypoint(args InterpreterArgs) State {
 	}
 }
 
-func Interpret(ctx *State) ([]State, error) {
-	block := ctx.IP.Block.This
-	edgeIndex := slices.Index(block.Preds, ctx.IP.Block.Pred)
+func Interpret(state *State) ([]State, error) {
+	block := state.IP.Block.This
+	edgeIndex := slices.Index(block.Preds, state.IP.Block.Pred)
 
-	first := ctx.IP.InstrIndex
+	first := state.IP.InstrIndex
 	last := len(block.Instrs) - 1
 
 	body := block.Instrs[first:last]
 	terminator := block.Instrs[last]
 
-	ctx.LogEf(state.SsaEntryLogEntry{Block: block, PathCondition: ctx.PC})
+	state.LogEf(SsaEntryLogEntry{Block: block, PathCondition: state.PC})
 
 	for _, instr := range body {
-		ctx.LogEf(state.SsaInstrLogEntry{Block: block, Instr: instr})
+		state.LogEf(SsaInstrLogEntry{Block: block, Instr: instr})
 
 		switch instr := instr.(type) {
 		case *gossa.Phi:
-			err := interpretPhi(ctx, instr, edgeIndex)
+			err := interpretPhi(state, instr, edgeIndex)
 			if err != nil {
 				return nil, err
 			}
 
 		default:
-			nxt, err := interpretInstr(ctx, instr)
+			nxt, err := interpretInstr(state, instr)
 			if err != nil {
 				return nil, err
 			}
@@ -66,15 +63,15 @@ func Interpret(ctx *State) ([]State, error) {
 			}
 		}
 
-		ctx.IP.InstrIndex++
+		state.IP.InstrIndex++
 	}
 
-	ctx.LogEf(state.SsaInstrLogEntry{Block: block, Instr: terminator})
+	state.LogEf(SsaInstrLogEntry{Block: block, Instr: terminator})
 
-	return interpretInstr(ctx, terminator)
+	return interpretInstr(state, terminator)
 }
 
-func interpretPhi(ctx *State, instr *gossa.Phi, edgeIndex int) error {
+func interpretPhi(state *State, instr *gossa.Phi, edgeIndex int) error {
 	if edgeIndex == -1 {
 		return ssa.Errorf("expected edgeIndex for Phi, got none", instr.Pos())
 	}
@@ -82,91 +79,91 @@ func interpretPhi(ctx *State, instr *gossa.Phi, edgeIndex int) error {
 	target := instr
 	source := instr.Edges[edgeIndex]
 
-	value, err := translateValue(ctx, source)
+	value, err := translateValue(state, source)
 	if err != nil {
 		return fmt.Errorf("translate phi operand: %w", err)
 	}
 
-	ctx.Store(target, value)
+	state.Store(target, value)
 
 	return nil
 }
 
 //nolint:cyclop,gocyclo,funlen // Each SSA instruction type dispatches to its own handler.
-func interpretInstr(ctx *State, instr gossa.Instruction) ([]State, error) {
+func interpretInstr(state *State, instr gossa.Instruction) ([]State, error) {
 	switch instr := instr.(type) {
 	case *gossa.Alloc:
-		return interpretAlloc(ctx, instr)
+		return interpretAlloc(state, instr)
 	case *gossa.BinOp:
-		return interpretBinOp(ctx, instr)
+		return interpretBinOp(state, instr)
 	case *gossa.Call:
-		return interpretCall(ctx, instr)
+		return interpretCall(state, instr)
 	case *gossa.ChangeInterface:
-		return interpretChangeInterface(ctx, instr)
+		return interpretChangeInterface(state, instr)
 	case *gossa.ChangeType:
-		return interpretChangeType(ctx, instr)
+		return interpretChangeType(state, instr)
 	case *gossa.Convert:
-		return interpretConvert(ctx, instr)
+		return interpretConvert(state, instr)
 	case *gossa.DebugRef:
-		return interpretDebugRef(ctx, instr)
+		return interpretDebugRef(state, instr)
 	case *gossa.Defer:
-		return interpretDefer(ctx, instr)
+		return interpretDefer(state, instr)
 	case *gossa.Extract:
-		return interpretExtract(ctx, instr)
+		return interpretExtract(state, instr)
 	case *gossa.Field:
-		return interpretField(ctx, instr)
+		return interpretField(state, instr)
 	case *gossa.FieldAddr:
-		return interpretFieldAddr(ctx, instr)
+		return interpretFieldAddr(state, instr)
 	case *gossa.Go:
-		return interpretGo(ctx, instr)
+		return interpretGo(state, instr)
 	case *gossa.Index:
-		return interpretIndex(ctx, instr)
+		return interpretIndex(state, instr)
 	case *gossa.IndexAddr:
-		return interpretIndexAddr(ctx, instr)
+		return interpretIndexAddr(state, instr)
 	case *gossa.Lookup:
-		return interpretLookup(ctx, instr)
+		return interpretLookup(state, instr)
 	case *gossa.MakeChan:
-		return interpretMakeChan(ctx, instr)
+		return interpretMakeChan(state, instr)
 	case *gossa.MakeClosure:
-		return interpretMakeClosure(ctx, instr)
+		return interpretMakeClosure(state, instr)
 	case *gossa.MakeInterface:
-		return interpretMakeInterface(ctx, instr)
+		return interpretMakeInterface(state, instr)
 	case *gossa.MakeMap:
-		return interpretMakeMap(ctx, instr)
+		return interpretMakeMap(state, instr)
 	case *gossa.MakeSlice:
-		return interpretMakeSlice(ctx, instr)
+		return interpretMakeSlice(state, instr)
 	case *gossa.MapUpdate:
-		return interpretMapUpdate(ctx, instr)
+		return interpretMapUpdate(state, instr)
 	case *gossa.MultiConvert:
-		return interpretMultiConvert(ctx, instr)
+		return interpretMultiConvert(state, instr)
 	case *gossa.Next:
-		return interpretNext(ctx, instr)
+		return interpretNext(state, instr)
 	case *gossa.Range:
-		return interpretRange(ctx, instr)
+		return interpretRange(state, instr)
 	case *gossa.RunDefers:
-		return interpretRunDefers(ctx, instr)
+		return interpretRunDefers(state, instr)
 	case *gossa.Select:
-		return interpretSelect(ctx, instr)
+		return interpretSelect(state, instr)
 	case *gossa.Send:
-		return interpretSend(ctx, instr)
+		return interpretSend(state, instr)
 	case *gossa.Slice:
-		return interpretSlice(ctx, instr)
+		return interpretSlice(state, instr)
 	case *gossa.SliceToArrayPointer:
-		return interpretSliceToArrayPointer(ctx, instr)
+		return interpretSliceToArrayPointer(state, instr)
 	case *gossa.Store:
-		return interpretStore(ctx, instr)
+		return interpretStore(state, instr)
 	case *gossa.TypeAssert:
-		return interpretTypeAssert(ctx, instr)
+		return interpretTypeAssert(state, instr)
 	case *gossa.UnOp:
-		return interpretUnOp(ctx, instr)
+		return interpretUnOp(state, instr)
 	case *gossa.If:
-		return interpretIf(ctx, instr)
+		return interpretIf(state, instr)
 	case *gossa.Jump:
-		return interpretJump(ctx, instr)
+		return interpretJump(state, instr)
 	case *gossa.Panic:
-		return interpretPanic(ctx, instr)
+		return interpretPanic(state, instr)
 	case *gossa.Return:
-		return interpretReturn(ctx, instr)
+		return interpretReturn(state, instr)
 	default:
 		return nil, ssa.Errorf("unsupported SSA instruction type %T", instr.Pos(), instr)
 	}
@@ -176,18 +173,18 @@ func interpretAlloc(_ *State, instr *gossa.Alloc) ([]State, error) {
 	return nil, ssa.Errorf("Alloc is not supported", instr.Pos())
 }
 
-func interpretBinOp(ctx *State, instr *gossa.BinOp) ([]State, error) {
-	return nil, interpretValue(ctx, instr)
+func interpretBinOp(state *State, instr *gossa.BinOp) ([]State, error) {
+	return nil, interpretValue(state, instr)
 }
 
-func interpretCall(ctx *State, instr *gossa.Call) ([]State, error) {
+func interpretCall(state *State, instr *gossa.Call) ([]State, error) {
 	callee := instr.Call.StaticCallee()
 	if callee == nil {
 		return nil, ssa.Errorf("Call to statically unknown calee is not supported", instr.Pos())
 	}
 
-	frame := ctx.ShallowClone()
-	frame.Caller = ctx
+	frame := state.ShallowClone()
+	frame.Caller = state
 	frame.Locals = make(map[gossa.Value]z3.Value)
 	frame.IP.GoTo(ssa.Function{Go: callee}.Entry())
 
@@ -201,7 +198,7 @@ func interpretCall(ctx *State, instr *gossa.Call) ([]State, error) {
 	for index := range args {
 		param, arg := params[index], args[index]
 
-		argV, err := translateValue(ctx, arg)
+		argV, err := translateValue(state, arg)
 		if err != nil {
 			return nil, err
 		}
@@ -271,8 +268,8 @@ func interpretMakeClosure(_ *State, instr *gossa.MakeClosure) ([]State, error) {
 	return nil, ssa.Errorf("MakeClosure is not supported", instr.Pos())
 }
 
-func interpretMakeInterface(ctx *State, instr *gossa.MakeInterface) ([]State, error) {
-	return nil, interpretValue(ctx, instr)
+func interpretMakeInterface(state *State, instr *gossa.MakeInterface) ([]State, error) {
+	return nil, interpretValue(state, instr)
 }
 
 func interpretMakeMap(_ *State, instr *gossa.MakeMap) ([]State, error) {
@@ -330,25 +327,25 @@ func interpretTypeAssert(_ *State, instr *gossa.TypeAssert) ([]State, error) {
 	return nil, ssa.Errorf("TypeAssert is not supported", instr.Pos())
 }
 
-func interpretUnOp(ctx *State, instr *gossa.UnOp) ([]State, error) {
-	return nil, interpretValue(ctx, instr)
+func interpretUnOp(state *State, instr *gossa.UnOp) ([]State, error) {
+	return nil, interpretValue(state, instr)
 }
 
-func interpretValue(ctx *State, instr gossa.Value) error {
-	value, err := translateValue(ctx, instr)
+func interpretValue(state *State, instr gossa.Value) error {
+	value, err := translateValue(state, instr)
 	if err != nil {
 		return err
 	}
 
-	ctx.Store(instr, value)
+	state.Store(instr, value)
 
 	return nil
 }
 
-func translateValue(ctx *State, instr gossa.Value) (z3.Value, error) {
-	locals := ctx.Locals
+func translateValue(state *State, instr gossa.Value) (z3.Value, error) {
+	locals := state.Locals
 
-	value, err := ctx.Z3.TranslateValue(instr, locals)
+	value, err := state.Z3.TranslateValue(instr, locals)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // smt already provides a source-aware diagnostic.
 	}
@@ -356,8 +353,8 @@ func translateValue(ctx *State, instr gossa.Value) (z3.Value, error) {
 	return value, nil
 }
 
-func interpretIf(ctx *State, instr *gossa.If) ([]State, error) {
-	condV, err := translateValue(ctx, instr.Cond)
+func interpretIf(state *State, instr *gossa.If) ([]State, error) {
+	condV, err := translateValue(state, instr.Cond)
 	if err != nil {
 		return nil, err
 	}
@@ -367,23 +364,23 @@ func interpretIf(ctx *State, instr *gossa.If) ([]State, error) {
 		return nil, ssa.Errorf("expected Bool If condition, got %s", instr.Pos(), cond.Sort())
 	}
 
-	succs := ctx.IP.Block.This.Succs
+	succs := state.IP.Block.This.Succs
 
-	brThen := ctx.Clone()
-	brThen.PC = ctx.Z3.Simplify(brThen.PC.And(cond))
+	brThen := state.Clone()
+	brThen.PC = state.Z3.Simplify(brThen.PC.And(cond))
 	brThen.IP.GoTo(succs[0])
 
-	brElse := ctx.Clone()
-	brElse.PC = ctx.Z3.Simplify(brElse.PC.And(cond.Not()))
+	brElse := state.Clone()
+	brElse.PC = state.Z3.Simplify(brElse.PC.And(cond.Not()))
 	brElse.IP.GoTo(succs[1])
 
 	return []State{brThen, brElse}, nil
 }
 
-func interpretJump(ctx *State, _ *gossa.Jump) ([]State, error) {
-	succs := ctx.IP.Block.This.Succs
+func interpretJump(state *State, _ *gossa.Jump) ([]State, error) {
+	succs := state.IP.Block.This.Succs
 
-	then := ctx.Clone()
+	then := state.Clone()
 	then.IP.GoTo(succs[0])
 
 	return []State{then}, nil
@@ -393,8 +390,8 @@ func interpretPanic(_ *State, _ *gossa.Panic) ([]State, error) {
 	return []State{}, nil
 }
 
-func interpretReturn(ctx *State, instr *gossa.Return) ([]State, error) {
-	caller := ctx.Caller
+func interpretReturn(state *State, instr *gossa.Return) ([]State, error) {
+	caller := state.Caller
 
 	if caller == nil {
 		return nil, nil
@@ -414,7 +411,7 @@ func interpretReturn(ctx *State, instr *gossa.Return) ([]State, error) {
 	if len(instr.Results) == 1 {
 		ssaV := instr.Results[0]
 
-		smtV, err := translateValue(ctx, ssaV)
+		smtV, err := translateValue(state, ssaV)
 		if err != nil {
 			return nil, err
 		}
@@ -423,7 +420,7 @@ func interpretReturn(ctx *State, instr *gossa.Return) ([]State, error) {
 	}
 
 	resume.IP.InstrIndex++
-	resume.PC = ctx.PC
+	resume.PC = state.PC
 
 	return []State{resume}, nil
 }
