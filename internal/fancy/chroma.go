@@ -1,4 +1,4 @@
-package gofancy
+package fancy
 
 import (
 	"bytes"

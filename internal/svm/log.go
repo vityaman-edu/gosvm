@@ -1,4 +1,4 @@
-package gosvm
+package svm
 
 import (
 	"bytes"
@@ -10,25 +10,25 @@ import (
 	"github.com/alecthomas/chroma/v2"
 	"github.com/alecthomas/chroma/v2/formatters"
 	"github.com/ebukreev/go-z3/z3"
-	"github.com/vityaman-edu/gosvm/internal/gofancy"
-	"github.com/vityaman-edu/gosvm/internal/gosmt"
-	"github.com/vityaman-edu/gosvm/internal/gossa"
-	"golang.org/x/tools/go/ssa"
+	"github.com/vityaman-edu/gosvm/internal/fancy"
+	"github.com/vityaman-edu/gosvm/internal/smt"
+	"github.com/vityaman-edu/gosvm/internal/ssa"
+	gossa "golang.org/x/tools/go/ssa"
 )
 
 type SsaEntryLogEntry struct {
-	Block         *ssa.BasicBlock
+	Block         *gossa.BasicBlock
 	PathCondition z3.Bool
 }
 
 type SsaInstrLogEntry struct {
-	Block *ssa.BasicBlock
-	Instr ssa.Instruction
+	Block *gossa.BasicBlock
+	Instr gossa.Instruction
 }
 
 type SmtLocalStoreLogEntry struct {
-	Block    *ssa.BasicBlock
-	SsaValue ssa.Value
+	Block    *gossa.BasicBlock
+	SsaValue gossa.Value
 	SmtValue z3.Value
 }
 
@@ -49,7 +49,7 @@ func (ctx *ExecutionContext) LogEf(entry any) {
 
 	var message bytes.Buffer
 
-	var block *ssa.BasicBlock
+	var block *gossa.BasicBlock
 
 	switch entry := entry.(type) {
 	case SsaEntryLogEntry:
@@ -57,19 +57,19 @@ func (ctx *ExecutionContext) LogEf(entry any) {
 
 		message.WriteString(ssaLogPrefix)
 		message.WriteString(" path ")
-		writeLogChroma(&message, gosmt.Value{Z3: entry.PathCondition})
+		writeLogChroma(&message, smt.Value{Z3: entry.PathCondition})
 	case SsaInstrLogEntry:
 		block = entry.Block
 
 		message.WriteString(ssaLogPrefix)
 		message.WriteByte(' ')
 
-		if value, ok := entry.Instr.(ssa.Value); ok {
-			writeLogChroma(&message, gossa.Value{Go: value})
+		if value, ok := entry.Instr.(gossa.Value); ok {
+			writeLogChroma(&message, ssa.Value{Go: value})
 			message.WriteString(" = ")
 		}
 
-		_, err := gofancy.WriteChroma(&message, entry.Instr, lexTraceInstruction)
+		_, err := fancy.WriteChroma(&message, entry.Instr, lexTraceInstruction)
 		if err != nil {
 			fmt.Fprintf(&message, "<%v>", err)
 		}
@@ -78,9 +78,9 @@ func (ctx *ExecutionContext) LogEf(entry any) {
 
 		message.WriteString(smtLogPrefix)
 		message.WriteByte(' ')
-		writeLogChroma(&message, gossa.Value{Go: entry.SsaValue})
+		writeLogChroma(&message, ssa.Value{Go: entry.SsaValue})
 		message.WriteString(" <- ")
-		writeLogChroma(&message, gosmt.Value{Z3: entry.SmtValue})
+		writeLogChroma(&message, smt.Value{Z3: entry.SmtValue})
 	default:
 		return
 	}
@@ -88,8 +88,8 @@ func (ctx *ExecutionContext) LogEf(entry any) {
 	logBlock(block, message.String())
 }
 
-func lexTraceInstruction(instr ssa.Instruction) (chroma.Iterator, error) {
-	tokens, err := gossa.LexInstruction(instr)
+func lexTraceInstruction(instr gossa.Instruction) (chroma.Iterator, error) {
+	tokens, err := ssa.LexInstruction(instr)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // LexInstruction already provides error context.
 	}
@@ -111,7 +111,7 @@ func lexTraceInstruction(instr ssa.Instruction) (chroma.Iterator, error) {
 	}, nil
 }
 
-func logBlock(block *ssa.BasicBlock, message string) {
+func logBlock(block *gossa.BasicBlock, message string) {
 	name := blockName(block)
 
 	// Keep each RGB channel at or above 96.
@@ -130,7 +130,7 @@ func logBlock(block *ssa.BasicBlock, message string) {
 	Logf("\x1b[38;2;%d;%d;%dm%s\x1b[0m:\t%s", red, green, blue, name, message)
 }
 
-func blockName(block *ssa.BasicBlock) string {
+func blockName(block *gossa.BasicBlock) string {
 	return block.Parent().Name() + ":" + block.String()
 }
 
@@ -139,7 +139,7 @@ func chromaLogPrefix(prefix string, kind chroma.TokenType) string {
 
 	tokens := chroma.Literator(chroma.Token{Type: kind, Value: prefix})
 
-	err := formatters.TTY16m.Format(&output, gofancy.TerminalStyle(), tokens)
+	err := formatters.TTY16m.Format(&output, fancy.TerminalStyle(), tokens)
 	if err != nil {
 		return prefix
 	}
@@ -147,7 +147,7 @@ func chromaLogPrefix(prefix string, kind chroma.TokenType) string {
 	return output.String()
 }
 
-func writeLogChroma(message *bytes.Buffer, value gofancy.ChromaWriter) {
+func writeLogChroma(message *bytes.Buffer, value fancy.ChromaWriter) {
 	_, err := value.ChromaWriteTo(message)
 	if err != nil {
 		fmt.Fprintf(message, "<%v>", err)

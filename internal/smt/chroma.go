@@ -1,4 +1,4 @@
-package gosmt
+package smt
 
 import (
 	"fmt"
@@ -6,7 +6,7 @@ import (
 
 	"github.com/alecthomas/chroma/v2"
 	"github.com/ebukreev/go-z3/z3"
-	"github.com/vityaman-edu/gosvm/internal/gofancy"
+	"github.com/vityaman-edu/gosvm/internal/fancy"
 )
 
 const (
@@ -22,11 +22,11 @@ type Value struct {
 	Z3 z3.Value
 }
 
-var _ gofancy.ChromaWriter = (*Value)(nil)
+var _ fancy.ChromaWriter = (*Value)(nil)
 
 // ChromaWriteTo highlights the SMT-LIB expression printed by Z3.
 func (v Value) ChromaWriteTo(writer io.Writer) (int64, error) {
-	return gofancy.WriteChroma(writer, v.Z3, LexValue) //nolint:wrapcheck // Errors already have context.
+	return fancy.WriteChroma(writer, v.Z3, LexValue) //nolint:wrapcheck // Errors already have context.
 }
 
 // LexValue tokenizes the S-expression printed by Z3.

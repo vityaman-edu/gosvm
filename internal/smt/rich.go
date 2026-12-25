@@ -1,4 +1,4 @@
-package gosmt
+package smt
 
 import (
 	"fmt"

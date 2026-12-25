@@ -1,4 +1,4 @@
-package gosched
+package sched
 
 type priorityItem[T any] struct {
 	value    T

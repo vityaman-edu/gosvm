@@ -1,4 +1,4 @@
-package gosched
+package sched
 
 import "math"
 

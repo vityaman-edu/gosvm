@@ -1,4 +1,4 @@
-package gossa
+package ssa
 
 import (
 	"fmt"

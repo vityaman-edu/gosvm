@@ -1,10 +1,10 @@
-package gosvm
+package svm
 
 import (
 	"maps"
 
 	"github.com/ebukreev/go-z3/z3"
-	"github.com/vityaman-edu/gosvm/internal/gosmt"
+	"github.com/vityaman-edu/gosvm/internal/smt"
 	"golang.org/x/tools/go/ssa"
 )
 
@@ -24,7 +24,7 @@ type ExecutionContext struct {
 	PC            ProgramCounter
 	Locals        map[ssa.Value]z3.Value
 	PathCondition z3.Bool
-	Z3            *gosmt.Z3
+	Z3            *smt.Z3
 	PrintSMT      bool
 }
 

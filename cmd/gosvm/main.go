@@ -5,7 +5,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/vityaman-edu/gosvm/internal/gosvm"
+	"github.com/vityaman-edu/gosvm/internal/svm"
 )
 
 func ParseText() string {
@@ -27,7 +27,7 @@ func main() {
 
 	flag.Parse()
 
-	gosvm.Go(gosvm.Input{
+	svm.Go(svm.Input{
 		Text:     ParseText(),
 		Function: *function,
 		Limit:    *limit,

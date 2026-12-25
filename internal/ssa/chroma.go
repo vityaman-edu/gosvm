@@ -1,4 +1,4 @@
-package gossa
+package ssa
 
 import (
 	"bytes"
@@ -6,7 +6,7 @@ import (
 	"io"
 
 	"github.com/alecthomas/chroma/v2"
-	"github.com/vityaman-edu/gosvm/internal/gofancy"
+	"github.com/vityaman-edu/gosvm/internal/fancy"
 	"golang.org/x/tools/go/ssa"
 )
 
@@ -24,30 +24,30 @@ type Instruction struct {
 }
 
 var (
-	_ gofancy.ChromaWriter = (*Value)(nil)
-	_ gofancy.ChromaWriter = (*Instruction)(nil)
-	_ gofancy.ChromaWriter = (*Package)(nil)
-	_ gofancy.ChromaWriter = (*Function)(nil)
+	_ fancy.ChromaWriter = (*Value)(nil)
+	_ fancy.ChromaWriter = (*Instruction)(nil)
+	_ fancy.ChromaWriter = (*Package)(nil)
+	_ fancy.ChromaWriter = (*Function)(nil)
 )
 
 // ChromaWriteTo highlights the operand spelling of the value.
 func (v Value) ChromaWriteTo(writer io.Writer) (int64, error) {
-	return gofancy.WriteChroma(writer, v.Go, LexValue) //nolint:wrapcheck // Errors already have context.
+	return fancy.WriteChroma(writer, v.Go, LexValue) //nolint:wrapcheck // Errors already have context.
 }
 
 // ChromaWriteTo highlights the instruction's disassembly.
 func (i Instruction) ChromaWriteTo(writer io.Writer) (int64, error) {
-	return gofancy.WriteChroma(writer, i.Go, LexInstruction) //nolint:wrapcheck // Errors already have context.
+	return fancy.WriteChroma(writer, i.Go, LexInstruction) //nolint:wrapcheck // Errors already have context.
 }
 
 // ChromaWriteTo highlights the package's function disassembly.
 func (p Package) ChromaWriteTo(writer io.Writer) (int64, error) {
-	return gofancy.WriteChroma[io.WriterTo](writer, p, lexSSADump)
+	return fancy.WriteChroma[io.WriterTo](writer, p, lexSSADump)
 }
 
 // ChromaWriteTo highlights the disassembly from ssa.Function.WriteTo.
 func (f Function) ChromaWriteTo(writer io.Writer) (int64, error) {
-	return gofancy.WriteChroma[io.WriterTo](writer, f.Go, lexSSADump)
+	return fancy.WriteChroma[io.WriterTo](writer, f.Go, lexSSADump)
 }
 
 func lexSSADump(dump io.WriterTo) (chroma.Iterator, error) {
