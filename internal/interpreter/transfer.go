@@ -4,16 +4,9 @@ import (
 	"fmt"
 
 	"github.com/ebukreev/go-z3/z3"
-	"github.com/vityaman-edu/gosvm/internal/smt"
 	"github.com/vityaman-edu/gosvm/internal/ssa"
 	gossa "golang.org/x/tools/go/ssa"
 )
-
-type InterpreterArgs struct {
-	Entry    *gossa.BasicBlock
-	Z3       *smt.Z3
-	PrintSMT bool
-}
 
 func Interpret(state *State) ([]State, error) {
 	block := state.Block()
