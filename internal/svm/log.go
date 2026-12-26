@@ -129,7 +129,7 @@ func (o *LogObserver) logPath(state *State) {
 
 func (o *LogObserver) logState(state *State) {
 	fun := state.Block().Parent().Name()
-	pos := o.f.Position(state.IP.Instr().Pos())
+	pos := ssa.InstrPos(o.f, state.IP.Instr())
 
 	if !pos.IsValid() {
 		logff("<unknown> (%s)", fun)
