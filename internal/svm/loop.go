@@ -10,8 +10,6 @@ import (
 	"github.com/vityaman-edu/gosvm/internal/state"
 )
 
-type State = state.State
-
 type loopInput struct {
 	Function ssa.Function
 	Limit    int
