@@ -14,7 +14,3 @@ type (
 func NewLocals() state.Locals {
 	return state.NewLocals()
 }
-
-func Exit(pred *State) *State {
-	return state.Exit(pred)
-}

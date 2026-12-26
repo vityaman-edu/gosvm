@@ -19,10 +19,9 @@ type loopInput struct {
 }
 
 func loop(input loopInput) error {
-	var sched scheduler.Scheduler[*State]
+	inner := scheduler.NewEisenhower(scheduler.NewRandom[*State](rand.NewPCG(input.Seed, 0)))
+	sched := scheduler.NewLimited(input.Limit, inner)
 
-	sched = scheduler.NewEisenhower(scheduler.NewRandom[*State](rand.NewPCG(input.Seed, 0)))
-	sched = scheduler.NewLimited(input.Limit, sched)
 	sched.Submit(state.Entrypoint(input.Function.Entry(), smt.NewZ3()))
 
 	interp := interpreter.New(input.PrintSMT, event.NilObserver{})
@@ -31,10 +30,6 @@ func loop(input loopInput) error {
 		pred, ok := sched.Poll()
 		if !ok {
 			break
-		}
-
-		if pred.IsExit() {
-			continue
 		}
 
 		// dump false path prunning
@@ -47,9 +42,25 @@ func loop(input loopInput) error {
 			return err
 		}
 
-		for _, ctx := range next {
-			sched.Submit(&ctx)
+		if interpreter.IsExit(next) {
+			continue
 		}
+
+		for _, ctx := range next {
+			sched.Submit(ctx)
+		}
+	}
+
+	for {
+		interrupted, ok := inner.Poll()
+		if !ok {
+			break
+		}
+
+		interp.Observer.OnTermination(event.TerminationEvent{
+			State: interrupted,
+			Kind:  event.TerminationInterrupted,
+		})
 	}
 
 	return nil

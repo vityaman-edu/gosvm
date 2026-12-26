@@ -8,7 +8,7 @@ import (
 	gossa "golang.org/x/tools/go/ssa"
 )
 
-func (interp *Interpreter) interpretPhi(state *State, instr *gossa.Phi) ([]State, error) {
+func (interp *Interpreter) interpretPhi(state *State, instr *gossa.Phi) ([]*State, error) {
 	edgeIndex := state.IP.EdgeIndex()
 
 	if edgeIndex == -1 {
@@ -28,15 +28,15 @@ func (interp *Interpreter) interpretPhi(state *State, instr *gossa.Phi) ([]State
 	return nil, nil
 }
 
-func (interp *Interpreter) interpretDebugRef(_ *State, instr *gossa.DebugRef) ([]State, error) {
+func (interp *Interpreter) interpretDebugRef(_ *State, instr *gossa.DebugRef) ([]*State, error) {
 	return nil, ssa.Errorf("DebugRef is not supported", instr.Pos())
 }
 
-func (interp *Interpreter) interpretBinOp(state *State, instr *gossa.BinOp) ([]State, error) {
+func (interp *Interpreter) interpretBinOp(state *State, instr *gossa.BinOp) ([]*State, error) {
 	return nil, interp.interpretValue(state, instr)
 }
 
-func (interp *Interpreter) interpretUnOp(state *State, instr *gossa.UnOp) ([]State, error) {
+func (interp *Interpreter) interpretUnOp(state *State, instr *gossa.UnOp) ([]*State, error) {
 	return nil, interp.interpretValue(state, instr)
 }
 

@@ -17,7 +17,7 @@ func New(printSMT bool, observer Observer) *Interpreter {
 	}
 }
 
-func (interp *Interpreter) Interpret(state *State) ([]State, error) {
+func (interp *Interpreter) Interpret(state *State) ([]*State, error) {
 	block := state.Block()
 
 	interp.LogEf(SsaEntryLogEntry{Block: block, PathCondition: state.PC})
@@ -41,7 +41,7 @@ func (interp *Interpreter) Interpret(state *State) ([]State, error) {
 }
 
 //nolint:cyclop,gocyclo,funlen // Each SSA instruction type dispatches to its own handler.
-func (interp *Interpreter) interpretInstr(state *State, instr gossa.Instruction) ([]State, error) {
+func (interp *Interpreter) interpretInstr(state *State, instr gossa.Instruction) ([]*State, error) {
 	switch instr := instr.(type) {
 	case *gossa.Jump:
 		return interp.interpretJump(state, instr)
@@ -127,4 +127,9 @@ func (interp *Interpreter) interpretInstr(state *State, instr gossa.Instruction)
 	default:
 		return nil, ssa.Errorf("unsupported SSA instruction type %T", instr.Pos(), instr)
 	}
+}
+
+// IsExit reports whether next is a termination marker: a single nil state.
+func IsExit(next []*State) bool {
+	return len(next) == 1 && next[0] == nil
 }

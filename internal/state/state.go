@@ -31,19 +31,6 @@ func Entrypoint(entry *ssa.BasicBlock, solver *smt.Z3) *State {
 	}
 }
 
-func Exit(state *State) *State {
-	exit := state.Clone()
-
-	exit.Pred = state
-	exit.IP.goTo(nil)
-
-	return exit
-}
-
-func (state *State) IsExit() bool {
-	return state.IP.this == nil
-}
-
 func (state *State) GoTo(block *ssa.BasicBlock) {
 	state.Pred = state
 	state.IP.goTo(block)

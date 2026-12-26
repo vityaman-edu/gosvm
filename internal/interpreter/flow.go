@@ -2,20 +2,21 @@ package interpreter
 
 import (
 	"github.com/ebukreev/go-z3/z3"
+	"github.com/vityaman-edu/gosvm/internal/event"
 	"github.com/vityaman-edu/gosvm/internal/ssa"
 	gossa "golang.org/x/tools/go/ssa"
 )
 
-func (interp *Interpreter) interpretJump(state *State, _ *gossa.Jump) ([]State, error) {
+func (interp *Interpreter) interpretJump(state *State, _ *gossa.Jump) ([]*State, error) {
 	succs := state.Succs()
 
 	then := state.Clone()
 	then.GoTo(succs[0])
 
-	return []State{*then}, nil
+	return []*State{then}, nil
 }
 
-func (interp *Interpreter) interpretIf(state *State, instr *gossa.If) ([]State, error) {
+func (interp *Interpreter) interpretIf(state *State, instr *gossa.If) ([]*State, error) {
 	condV, err := translateValue(state, instr.Cond)
 	if err != nil {
 		return nil, err
@@ -36,10 +37,10 @@ func (interp *Interpreter) interpretIf(state *State, instr *gossa.If) ([]State, 
 	brElse.PC = state.Z3.Simplify(brElse.PC.And(cond.Not()))
 	brElse.GoTo(succs[1])
 
-	return []State{*brThen, *brElse}, nil
+	return []*State{brThen, brElse}, nil
 }
 
-func (interp *Interpreter) interpretCall(state *State, instr *gossa.Call) ([]State, error) {
+func (interp *Interpreter) interpretCall(state *State, instr *gossa.Call) ([]*State, error) {
 	callee := instr.Call.StaticCallee()
 	if callee == nil {
 		return nil, ssa.Errorf("Call to statically unknown calee is not supported", instr.Pos())
@@ -68,14 +69,16 @@ func (interp *Interpreter) interpretCall(state *State, instr *gossa.Call) ([]Sta
 		interp.store(frame, param, argV)
 	}
 
-	return []State{*frame}, nil
+	return []*State{frame}, nil
 }
 
-func (interp *Interpreter) interpretReturn(state *State, instr *gossa.Return) ([]State, error) {
+func (interp *Interpreter) interpretReturn(state *State, instr *gossa.Return) ([]*State, error) {
 	caller := state.Caller
 
 	if caller == nil {
-		return []State{*Exit(state)}, nil
+		interp.Observer.OnTermination(event.TerminationEvent{State: state, Kind: event.TerminationExit})
+
+		return []*State{nil}, nil
 	}
 
 	callee, ok := caller.IP.Instr().(*gossa.Call)
@@ -104,9 +107,11 @@ func (interp *Interpreter) interpretReturn(state *State, instr *gossa.Return) ([
 	resume.IP.Inc()
 	resume.PC = state.PC
 
-	return []State{*resume}, nil
+	return []*State{resume}, nil
 }
 
-func (interp *Interpreter) interpretPanic(state *State, _ *gossa.Panic) ([]State, error) {
-	return []State{*Exit(state)}, nil
+func (interp *Interpreter) interpretPanic(state *State, _ *gossa.Panic) ([]*State, error) {
+	interp.Observer.OnTermination(event.TerminationEvent{State: state, Kind: event.TerminationPanic})
+
+	return []*State{nil}, nil
 }

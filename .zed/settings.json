@@ -7,4 +7,5 @@
       "env": {},
     },
   },
+  "load_direnv": "direct",
 }

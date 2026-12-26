@@ -36,17 +36,11 @@ func toString(k event.TerminationKind) string {
 
 func (o *LogObserver) logPath(state *State) {
 	for n := state; n != nil; n = n.Pred {
-		o.logState(state)
+		o.logState(n)
 	}
 }
 
 func (o *LogObserver) logState(state *State) {
-	if state.IsExit() {
-		logff("<exit>")
-
-		return
-	}
-
 	fun := state.Block().Parent().String()
 	pos := o.f.Position(state.IP.Instr().Pos())
 
