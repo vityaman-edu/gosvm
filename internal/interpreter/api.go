@@ -5,17 +5,29 @@ import (
 	gossa "golang.org/x/tools/go/ssa"
 )
 
-func Interpret(state *State) ([]State, error) {
+type Interpreter struct {
+	Observer Observer
+	PrintSMT bool
+}
+
+func New(printSMT bool, observer Observer) *Interpreter {
+	return &Interpreter{
+		PrintSMT: printSMT,
+		Observer: observer,
+	}
+}
+
+func (interp *Interpreter) Interpret(state *State) ([]State, error) {
 	block := state.Block()
 
-	state.LogEf(SsaEntryLogEntry{Block: block, PathCondition: state.PC})
+	interp.LogEf(SsaEntryLogEntry{Block: block, PathCondition: state.PC})
 
 	for {
 		instr := state.IP.Instr()
 
-		state.LogEf(SsaInstrLogEntry{Block: block, Instr: instr})
+		interp.LogEf(SsaInstrLogEntry{Block: block, Instr: instr})
 
-		nxt, err := interpretInstr(state, instr)
+		nxt, err := interp.interpretInstr(state, instr)
 		if err != nil {
 			return nil, err
 		}
@@ -29,88 +41,88 @@ func Interpret(state *State) ([]State, error) {
 }
 
 //nolint:cyclop,gocyclo,funlen // Each SSA instruction type dispatches to its own handler.
-func interpretInstr(state *State, instr gossa.Instruction) ([]State, error) {
+func (interp *Interpreter) interpretInstr(state *State, instr gossa.Instruction) ([]State, error) {
 	switch instr := instr.(type) {
 	case *gossa.Jump:
-		return interpretJump(state, instr)
+		return interp.interpretJump(state, instr)
 	case *gossa.If:
-		return interpretIf(state, instr)
+		return interp.interpretIf(state, instr)
 	case *gossa.Call:
-		return interpretCall(state, instr)
+		return interp.interpretCall(state, instr)
 	case *gossa.Return:
-		return interpretReturn(state, instr)
+		return interp.interpretReturn(state, instr)
 	case *gossa.Panic:
-		return interpretPanic(state, instr)
+		return interp.interpretPanic(state, instr)
 
 	case *gossa.Phi:
-		return interpretPhi(state, instr)
+		return interp.interpretPhi(state, instr)
 	case *gossa.DebugRef:
-		return interpretDebugRef(state, instr)
+		return interp.interpretDebugRef(state, instr)
 	case *gossa.BinOp:
-		return interpretBinOp(state, instr)
+		return interp.interpretBinOp(state, instr)
 	case *gossa.UnOp:
-		return interpretUnOp(state, instr)
+		return interp.interpretUnOp(state, instr)
 
 	case *gossa.MakeClosure:
-		return interpretMakeClosure(state, instr)
+		return interp.interpretMakeClosure(state, instr)
 	case *gossa.Defer:
-		return interpretDefer(state, instr)
+		return interp.interpretDefer(state, instr)
 	case *gossa.RunDefers:
-		return interpretRunDefers(state, instr)
+		return interp.interpretRunDefers(state, instr)
 
 	case *gossa.Alloc:
-		return interpretAlloc(state, instr)
+		return interp.interpretAlloc(state, instr)
 	case *gossa.Extract:
-		return interpretExtract(state, instr)
+		return interp.interpretExtract(state, instr)
 	case *gossa.Field:
-		return interpretField(state, instr)
+		return interp.interpretField(state, instr)
 	case *gossa.FieldAddr:
-		return interpretFieldAddr(state, instr)
+		return interp.interpretFieldAddr(state, instr)
 	case *gossa.Index:
-		return interpretIndex(state, instr)
+		return interp.interpretIndex(state, instr)
 	case *gossa.IndexAddr:
-		return interpretIndexAddr(state, instr)
+		return interp.interpretIndexAddr(state, instr)
 	case *gossa.Lookup:
-		return interpretLookup(state, instr)
+		return interp.interpretLookup(state, instr)
 	case *gossa.MakeInterface:
-		return interpretMakeInterface(state, instr)
+		return interp.interpretMakeInterface(state, instr)
 	case *gossa.MakeMap:
-		return interpretMakeMap(state, instr)
+		return interp.interpretMakeMap(state, instr)
 	case *gossa.MakeSlice:
-		return interpretMakeSlice(state, instr)
+		return interp.interpretMakeSlice(state, instr)
 	case *gossa.MapUpdate:
-		return interpretMapUpdate(state, instr)
+		return interp.interpretMapUpdate(state, instr)
 	case *gossa.Slice:
-		return interpretSlice(state, instr)
+		return interp.interpretSlice(state, instr)
 	case *gossa.SliceToArrayPointer:
-		return interpretSliceToArrayPointer(state, instr)
+		return interp.interpretSliceToArrayPointer(state, instr)
 	case *gossa.Store:
-		return interpretStore(state, instr)
+		return interp.interpretStore(state, instr)
 
 	case *gossa.ChangeInterface:
-		return interpretChangeInterface(state, instr)
+		return interp.interpretChangeInterface(state, instr)
 	case *gossa.ChangeType:
-		return interpretChangeType(state, instr)
+		return interp.interpretChangeType(state, instr)
 	case *gossa.Convert:
-		return interpretConvert(state, instr)
+		return interp.interpretConvert(state, instr)
 	case *gossa.MultiConvert:
-		return interpretMultiConvert(state, instr)
+		return interp.interpretMultiConvert(state, instr)
 	case *gossa.TypeAssert:
-		return interpretTypeAssert(state, instr)
+		return interp.interpretTypeAssert(state, instr)
 
 	case *gossa.Next:
-		return interpretNext(state, instr)
+		return interp.interpretNext(state, instr)
 	case *gossa.Range:
-		return interpretRange(state, instr)
+		return interp.interpretRange(state, instr)
 
 	case *gossa.Go:
-		return interpretGo(state, instr)
+		return interp.interpretGo(state, instr)
 	case *gossa.MakeChan:
-		return interpretMakeChan(state, instr)
+		return interp.interpretMakeChan(state, instr)
 	case *gossa.Select:
-		return interpretSelect(state, instr)
+		return interp.interpretSelect(state, instr)
 	case *gossa.Send:
-		return interpretSend(state, instr)
+		return interp.interpretSend(state, instr)
 
 	default:
 		return nil, ssa.Errorf("unsupported SSA instruction type %T", instr.Pos(), instr)

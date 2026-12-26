@@ -1,4 +1,4 @@
-package state
+package interpreter
 
 import (
 	"bytes"
@@ -42,8 +42,8 @@ func Logf(format string, a ...any) {
 	fmt.Fprintf(os.Stderr, format+"\n", a...)
 }
 
-func (state *State) LogEf(entry any) {
-	if !state.printSMT {
+func (interp *Interpreter) LogEf(entry any) {
+	if !interp.PrintSMT {
 		return
 	}
 

@@ -21,3 +21,6 @@
    `terminal`, `skill`, `spawn_agent`.
 
 6. See also `docs/ai/gopls.md`.
+
+7. Use `nix develop --command bash -c 'pre-commit run --all-files'`
+   for a final verification.

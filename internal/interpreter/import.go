@@ -1,12 +1,14 @@
 package interpreter
 
-import "github.com/vityaman-edu/gosvm/internal/state"
+import (
+	"github.com/vityaman-edu/gosvm/internal/event"
+	"github.com/vityaman-edu/gosvm/internal/state"
+)
 
 type (
-	State            = state.State
-	IP               = state.IP
-	SsaEntryLogEntry = state.SsaEntryLogEntry
-	SsaInstrLogEntry = state.SsaInstrLogEntry
+	State    = state.State
+	IP       = state.IP
+	Observer = event.Observer
 )
 
 func NewLocals() state.Locals {

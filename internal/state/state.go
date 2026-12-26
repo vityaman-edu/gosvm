@@ -8,16 +8,15 @@ import (
 
 //nolint:govet // do not really care
 type State struct {
-	Pred     *State
-	Caller   *State
-	IP       IP
-	Locals   Locals
-	PC       z3.Bool // Path Condition
-	Z3       *smt.Z3
-	printSMT bool
+	Pred   *State
+	Caller *State
+	IP     IP
+	Locals Locals
+	PC     z3.Bool // Path Condition
+	Z3     *smt.Z3
 }
 
-func Entrypoint(entry *ssa.BasicBlock, solver *smt.Z3, printSMT bool) *State {
+func Entrypoint(entry *ssa.BasicBlock, solver *smt.Z3) *State {
 	return &State{
 		Pred:   nil,
 		Caller: nil,
@@ -26,10 +25,9 @@ func Entrypoint(entry *ssa.BasicBlock, solver *smt.Z3, printSMT bool) *State {
 			this:       entry,
 			instrIndex: 0,
 		},
-		Locals:   NewLocals(),
-		PC:       solver.Bool(true),
-		Z3:       solver,
-		printSMT: printSMT,
+		Locals: NewLocals(),
+		PC:     solver.Bool(true),
+		Z3:     solver,
 	}
 }
 
@@ -68,19 +66,18 @@ func (state *State) Succs() []*ssa.BasicBlock {
 
 func (state *State) Clone() *State {
 	return &State{
-		Pred:     state.Pred,
-		Caller:   state.Caller,
-		IP:       state.IP,
-		Locals:   state.Locals.Clone(),
-		PC:       state.PC,
-		Z3:       state.Z3,
-		printSMT: state.printSMT,
+		Pred:   state.Pred,
+		Caller: state.Caller,
+		IP:     state.IP,
+		Locals: state.Locals.Clone(),
+		PC:     state.PC,
+		Z3:     state.Z3,
 	}
 }
 
-func (state *State) Store(ssaV ssa.Value, z3V z3.Value) {
-	locals := state.Locals
+func (state *State) Store(ssaV ssa.Value, z3V z3.Value) z3.Value {
 	z3V = state.Z3.Simplify(z3V)
-	locals[ssaV] = z3V
-	state.LogEf(SmtLocalStoreLogEntry{Block: state.IP.this, SsaValue: ssaV, SmtValue: z3V})
+	state.Locals[ssaV] = z3V
+
+	return z3V
 }

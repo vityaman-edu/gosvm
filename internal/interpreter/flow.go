@@ -6,7 +6,7 @@ import (
 	gossa "golang.org/x/tools/go/ssa"
 )
 
-func interpretJump(state *State, _ *gossa.Jump) ([]State, error) {
+func (interp *Interpreter) interpretJump(state *State, _ *gossa.Jump) ([]State, error) {
 	succs := state.Succs()
 
 	then := state.Clone()
@@ -15,7 +15,7 @@ func interpretJump(state *State, _ *gossa.Jump) ([]State, error) {
 	return []State{*then}, nil
 }
 
-func interpretIf(state *State, instr *gossa.If) ([]State, error) {
+func (interp *Interpreter) interpretIf(state *State, instr *gossa.If) ([]State, error) {
 	condV, err := translateValue(state, instr.Cond)
 	if err != nil {
 		return nil, err
@@ -39,7 +39,7 @@ func interpretIf(state *State, instr *gossa.If) ([]State, error) {
 	return []State{*brThen, *brElse}, nil
 }
 
-func interpretCall(state *State, instr *gossa.Call) ([]State, error) {
+func (interp *Interpreter) interpretCall(state *State, instr *gossa.Call) ([]State, error) {
 	callee := instr.Call.StaticCallee()
 	if callee == nil {
 		return nil, ssa.Errorf("Call to statically unknown calee is not supported", instr.Pos())
@@ -65,13 +65,13 @@ func interpretCall(state *State, instr *gossa.Call) ([]State, error) {
 			return nil, err
 		}
 
-		frame.Store(param, argV)
+		interp.store(frame, param, argV)
 	}
 
 	return []State{*frame}, nil
 }
 
-func interpretReturn(state *State, instr *gossa.Return) ([]State, error) {
+func (interp *Interpreter) interpretReturn(state *State, instr *gossa.Return) ([]State, error) {
 	caller := state.Caller
 
 	if caller == nil {
@@ -98,7 +98,7 @@ func interpretReturn(state *State, instr *gossa.Return) ([]State, error) {
 			return nil, err
 		}
 
-		resume.Store(callee, smtV)
+		interp.store(resume, callee, smtV)
 	}
 
 	resume.IP.Inc()
@@ -107,6 +107,6 @@ func interpretReturn(state *State, instr *gossa.Return) ([]State, error) {
 	return []State{*resume}, nil
 }
 
-func interpretPanic(state *State, _ *gossa.Panic) ([]State, error) {
+func (interp *Interpreter) interpretPanic(state *State, _ *gossa.Panic) ([]State, error) {
 	return []State{*Exit(state)}, nil
 }

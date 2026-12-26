@@ -8,7 +8,7 @@ import (
 	gossa "golang.org/x/tools/go/ssa"
 )
 
-func interpretPhi(state *State, instr *gossa.Phi) ([]State, error) {
+func (interp *Interpreter) interpretPhi(state *State, instr *gossa.Phi) ([]State, error) {
 	edgeIndex := state.IP.EdgeIndex()
 
 	if edgeIndex == -1 {
@@ -23,32 +23,37 @@ func interpretPhi(state *State, instr *gossa.Phi) ([]State, error) {
 		return nil, fmt.Errorf("translate phi operand: %w", err)
 	}
 
-	state.Store(target, value)
+	interp.store(state, target, value)
 
 	return nil, nil
 }
 
-func interpretDebugRef(_ *State, instr *gossa.DebugRef) ([]State, error) {
+func (interp *Interpreter) interpretDebugRef(_ *State, instr *gossa.DebugRef) ([]State, error) {
 	return nil, ssa.Errorf("DebugRef is not supported", instr.Pos())
 }
 
-func interpretBinOp(state *State, instr *gossa.BinOp) ([]State, error) {
-	return nil, interpretValue(state, instr)
+func (interp *Interpreter) interpretBinOp(state *State, instr *gossa.BinOp) ([]State, error) {
+	return nil, interp.interpretValue(state, instr)
 }
 
-func interpretUnOp(state *State, instr *gossa.UnOp) ([]State, error) {
-	return nil, interpretValue(state, instr)
+func (interp *Interpreter) interpretUnOp(state *State, instr *gossa.UnOp) ([]State, error) {
+	return nil, interp.interpretValue(state, instr)
 }
 
-func interpretValue(state *State, instr gossa.Value) error {
+func (interp *Interpreter) interpretValue(state *State, instr gossa.Value) error {
 	value, err := translateValue(state, instr)
 	if err != nil {
 		return err
 	}
 
-	state.Store(instr, value)
+	interp.store(state, instr, value)
 
 	return nil
+}
+
+func (interp *Interpreter) store(state *State, ssaV gossa.Value, z3V z3.Value) {
+	smtV := state.Store(ssaV, z3V)
+	interp.LogEf(SmtLocalStoreLogEntry{Block: state.Block(), SsaValue: ssaV, SmtValue: smtV})
 }
 
 func translateValue(state *State, instr gossa.Value) (z3.Value, error) {
