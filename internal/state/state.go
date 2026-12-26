@@ -10,6 +10,7 @@ import (
 type State struct {
 	Parent *State
 	Caller *State
+	Reason Reason
 	IP     IP
 	Locals Locals
 	PC     z3.Bool // Path Condition
@@ -20,6 +21,7 @@ func Entrypoint(entry *ssa.BasicBlock, solver *smt.Z3) *State {
 	return &State{
 		Parent: nil,
 		Caller: nil,
+		Reason: ReasonBegin,
 		IP: IP{
 			pred:       nil,
 			this:       entry,
@@ -57,10 +59,11 @@ func (state *State) Succs() []*ssa.BasicBlock {
 	return state.IP.this.Succs
 }
 
-func (state *State) Clone() *State {
+func (state *State) Clone(reason Reason) *State {
 	return &State{
 		Parent: state,
 		Caller: state.Caller,
+		Reason: reason,
 		IP:     state.IP,
 		Locals: state.Locals.Clone(),
 		PC:     state.PC,

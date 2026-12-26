@@ -10,7 +10,7 @@ import (
 func (interp *Interpreter) interpretJump(state *State, _ *gossa.Jump) ([]*State, error) {
 	succs := state.Succs()
 
-	then := state.Clone()
+	then := state.Clone(ReasonJump)
 	then.GoTo(succs[0])
 
 	return []*State{then}, nil
@@ -29,11 +29,11 @@ func (interp *Interpreter) interpretIf(state *State, instr *gossa.If) ([]*State,
 
 	succs := state.Succs()
 
-	brThen := state.Clone()
+	brThen := state.Clone(ReasonThen)
 	brThen.PC = state.Z3.Simplify(brThen.PC.And(cond))
 	brThen.GoTo(succs[0])
 
-	brElse := state.Clone()
+	brElse := state.Clone(ReasonElse)
 	brElse.PC = state.Z3.Simplify(brElse.PC.And(cond.Not()))
 	brElse.GoTo(succs[1])
 
@@ -46,7 +46,7 @@ func (interp *Interpreter) interpretCall(state *State, instr *gossa.Call) ([]*St
 		return nil, ssa.Errorf("Call to statically unknown calee is not supported", instr.Pos())
 	}
 
-	frame := state.Clone()
+	frame := state.Clone(ReasonCall)
 	frame.Caller = state
 	frame.Locals = NewLocals()
 	frame.GoTo(ssa.Function{Go: callee}.Entry())
@@ -90,7 +90,7 @@ func (interp *Interpreter) interpretReturn(state *State, instr *gossa.Return) ([
 		return nil, ssa.Errorf("Multiple return values are not supported", instr.Pos())
 	}
 
-	resume := caller.Clone()
+	resume := caller.Clone(ReasonReturn)
 	resume.Parent = state
 
 	if len(instr.Results) == 1 {

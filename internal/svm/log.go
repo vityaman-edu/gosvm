@@ -130,8 +130,14 @@ func (o *LogObserver) logPath(state *State) {
 }
 
 func (o *LogObserver) logTrans(src, dst *State) {
+	reason := ReasonEnd
+	if dst != nil {
+		reason = dst.Reason
+	}
+
 	logff(
-		"%s -> %s",
+		"%s %s -> %s",
+		reason,
 		o.statePos(src, suspendedPos, "<entry>"),
 		o.statePos(dst, entryPos, "<exit>"))
 }
