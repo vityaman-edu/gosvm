@@ -112,8 +112,18 @@ func toString(k event.TerminationKind) string {
 }
 
 func (o *LogObserver) logPath(state *State) {
-	for n := state; n != nil; n = n.Pred {
+	const maxPathLength = 1024 * 1024
+
+	limit := maxPathLength
+
+	for n := state; n != nil && 0 < limit; n = n.Parent {
 		o.logState(n)
+
+		limit--
+	}
+
+	if limit == 0 {
+		panic("too long path")
 	}
 }
 

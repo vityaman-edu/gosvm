@@ -91,7 +91,7 @@ func (interp *Interpreter) interpretReturn(state *State, instr *gossa.Return) ([
 	}
 
 	resume := caller.Clone()
-	resume.Pred = state
+	resume.Parent = state
 
 	if len(instr.Results) == 1 {
 		ssaV := instr.Results[0]

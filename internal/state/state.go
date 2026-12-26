@@ -8,7 +8,7 @@ import (
 
 //nolint:govet // do not really care
 type State struct {
-	Pred   *State
+	Parent *State
 	Caller *State
 	IP     IP
 	Locals Locals
@@ -18,7 +18,7 @@ type State struct {
 
 func Entrypoint(entry *ssa.BasicBlock, solver *smt.Z3) *State {
 	return &State{
-		Pred:   nil,
+		Parent: nil,
 		Caller: nil,
 		IP: IP{
 			pred:       nil,
@@ -32,7 +32,6 @@ func Entrypoint(entry *ssa.BasicBlock, solver *smt.Z3) *State {
 }
 
 func (state *State) GoTo(block *ssa.BasicBlock) {
-	state.Pred = state
 	state.IP.goTo(block)
 }
 
@@ -53,7 +52,7 @@ func (state *State) Succs() []*ssa.BasicBlock {
 
 func (state *State) Clone() *State {
 	return &State{
-		Pred:   state.Pred,
+		Parent: state,
 		Caller: state.Caller,
 		IP:     state.IP,
 		Locals: state.Locals.Clone(),

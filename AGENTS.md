@@ -21,3 +21,5 @@
 - Use `pre-commit run --all-files` command for a verification.
 
 - Note, that commands are run inside the sandbox.
+
+- Speak ASD-STE100 english, be concise.
