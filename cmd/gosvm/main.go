@@ -2,19 +2,33 @@ package main
 
 import (
 	"flag"
-	"io"
+	"fmt"
 	"os"
 
 	"github.com/vityaman-edu/gosvm/internal/svm"
 )
 
-func ParseText() string {
-	text, err := io.ReadAll(os.Stdin)
+func ParseText(path string) string {
+	text, err := os.ReadFile(path) //nolint:gosec // The path is a user-provided argument.
 	if err != nil {
 		panic(err)
 	}
 
 	return string(text)
+}
+
+func FlagPath() string {
+	if flag.NArg() > 1 {
+		fmt.Fprintf(os.Stderr, "expected at most one positional argument, got %d\n", flag.NArg())
+		flag.Usage()
+		os.Exit(2) //nolint:mnd // Exit code for a usage error.
+	}
+
+	if flag.NArg() == 1 {
+		return flag.Arg(0)
+	}
+
+	return "/dev/stdin"
 }
 
 func main() {
@@ -30,8 +44,11 @@ func main() {
 
 	flag.Parse()
 
+	path := FlagPath()
+
 	svm.Go(svm.Input{
-		Text:      ParseText(),
+		Text:      ParseText(path),
+		Path:      path,
 		Function:  *function,
 		Limit:     *limit,
 		Seed:      *seed,

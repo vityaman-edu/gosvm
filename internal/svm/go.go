@@ -10,6 +10,7 @@ import (
 
 type Input struct {
 	Text      string
+	Path      string
 	Function  string
 	Limit     int
 	Seed      uint64
@@ -19,7 +20,7 @@ type Input struct {
 }
 
 func Go(input Input) {
-	pkg := ssa.ParseToSSA(input.Text)
+	pkg := ssa.ParseToSSA(input.Text, input.Path)
 
 	if input.PrintSSA {
 		_, err := pkg.ChromaWriteTo(os.Stderr)

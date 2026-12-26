@@ -49,9 +49,7 @@ func (f Function) Entry() *ssa.BasicBlock {
 	return f.Go.Blocks[0]
 }
 
-func ParseToSSA(text string) Package {
-	path := "/dev/stdin"
-
+func ParseToSSA(text, path string) Package {
 	fileSet := token.NewFileSet()
 
 	parseMode := parser.ParseComments

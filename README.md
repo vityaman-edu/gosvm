@@ -50,6 +50,8 @@ go build -o ./gosvm ./cmd/gosvm
 
 # See interpretation
 ./gosvm -function simpleLoop -seed 2 -limit 16 -print-smt < internal/examples/hw1/test_functions.go
+
+./gosvm -function simpleLoop -limit 16 -print-path internal/examples/hw1/test_functions.go
 ```
 
 ## Learning
