@@ -1,6 +1,7 @@
 package svm
 
 import (
+	"go/token"
 	"math/rand/v2"
 
 	"github.com/vityaman-edu/gosvm/internal/event"
@@ -12,10 +13,12 @@ import (
 )
 
 type loopInput struct {
-	Function ssa.Function
-	Limit    int
-	Seed     uint64
-	PrintSMT bool
+	Function  ssa.Function
+	FileSet   *token.FileSet
+	Limit     int
+	Seed      uint64
+	PrintSMT  bool
+	PrintPath bool
 }
 
 func loop(input loopInput) error {
@@ -24,7 +27,13 @@ func loop(input loopInput) error {
 
 	sched.Submit(state.Entrypoint(input.Function.Entry(), smt.NewZ3()))
 
-	interp := interpreter.New(input.PrintSMT, event.NilObserver{})
+	observer := &LogObserver{
+		f:         input.FileSet,
+		PrintSMT:  input.PrintSMT,
+		PrintPath: input.PrintPath,
+	}
+
+	interp := interpreter.New(observer)
 
 	for {
 		pred, ok := sched.Poll()

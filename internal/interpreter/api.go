@@ -1,18 +1,17 @@
 package interpreter
 
 import (
+	"github.com/vityaman-edu/gosvm/internal/event"
 	"github.com/vityaman-edu/gosvm/internal/ssa"
 	gossa "golang.org/x/tools/go/ssa"
 )
 
 type Interpreter struct {
 	Observer Observer
-	PrintSMT bool
 }
 
-func New(printSMT bool, observer Observer) *Interpreter {
+func New(observer Observer) *Interpreter {
 	return &Interpreter{
-		PrintSMT: printSMT,
 		Observer: observer,
 	}
 }
@@ -20,12 +19,12 @@ func New(printSMT bool, observer Observer) *Interpreter {
 func (interp *Interpreter) Interpret(state *State) ([]*State, error) {
 	block := state.Block()
 
-	interp.LogEf(SsaEntryLogEntry{Block: block, PathCondition: state.PC})
+	interp.Observer.OnSsaBlock(event.SsaBlockEvent{Block: block, PathCondition: state.PC})
 
 	for {
 		instr := state.IP.Instr()
 
-		interp.LogEf(SsaInstrLogEntry{Block: block, Instr: instr})
+		interp.Observer.OnSsaInstr(event.SsaInstrEvent{Block: block, Instr: instr})
 
 		nxt, err := interp.interpretInstr(state, instr)
 		if err != nil {

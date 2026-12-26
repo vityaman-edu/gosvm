@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/ebukreev/go-z3/z3"
+	"github.com/vityaman-edu/gosvm/internal/event"
 	"github.com/vityaman-edu/gosvm/internal/ssa"
 	gossa "golang.org/x/tools/go/ssa"
 )
@@ -53,7 +54,11 @@ func (interp *Interpreter) interpretValue(state *State, instr gossa.Value) error
 
 func (interp *Interpreter) store(state *State, ssaV gossa.Value, z3V z3.Value) {
 	smtV := state.Store(ssaV, z3V)
-	interp.LogEf(SmtLocalStoreLogEntry{Block: state.Block(), SsaValue: ssaV, SmtValue: smtV})
+	interp.Observer.OnLocalStore(event.LocalStoreEvent{
+		Block:    state.Block(),
+		SsaValue: ssaV,
+		SmtValue: smtV,
+	})
 }
 
 func translateValue(state *State, instr gossa.Value) (z3.Value, error) {

@@ -26,15 +26,17 @@ func main() {
 	seed := flag.Uint64("seed", defaultSeed, "random seed")
 	printSSA := flag.Bool("print-ssa", false, "print SSA to stderr")
 	printSMT := flag.Bool("print-smt", false, "print SMT to stderr")
+	printPath := flag.Bool("print-path", false, "print terminated paths to stderr")
 
 	flag.Parse()
 
 	svm.Go(svm.Input{
-		Text:     ParseText(),
-		Function: *function,
-		Limit:    *limit,
-		Seed:     *seed,
-		PrintSSA: *printSSA,
-		PrintSMT: *printSMT,
+		Text:      ParseText(),
+		Function:  *function,
+		Limit:     *limit,
+		Seed:      *seed,
+		PrintSSA:  *printSSA,
+		PrintSMT:  *printSMT,
+		PrintPath: *printPath,
 	})
 }

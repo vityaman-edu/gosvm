@@ -1,20 +1,97 @@
 package svm
 
 import (
+	"bytes"
 	"fmt"
 	"go/token"
+	"hash/crc32"
 	"os"
+	"strconv"
 
+	"github.com/alecthomas/chroma/v2"
+	"github.com/alecthomas/chroma/v2/formatters"
 	"github.com/vityaman-edu/gosvm/internal/event"
+	"github.com/vityaman-edu/gosvm/internal/fancy"
+	"github.com/vityaman-edu/gosvm/internal/smt"
+	"github.com/vityaman-edu/gosvm/internal/ssa"
+	gossa "golang.org/x/tools/go/ssa"
 )
 
 type LogObserver struct {
 	f *token.FileSet
+
+	PrintSMT  bool
+	PrintPath bool
 }
 
-func (o *LogObserver) OnTermination(e event.TerminationEvent) {
-	logf("terminated as %s path", toString(e.Kind))
-	o.logPath(e.State)
+//nolint:gochecknoglobals // Render the constant trace prefixes once.
+var (
+	ssaLogPrefix = chromaLogPrefix("SSA:", chroma.GenericInserted)
+	smtLogPrefix = chromaLogPrefix("SMT:", chroma.Keyword)
+)
+
+var _ event.Observer = (*LogObserver)(nil)
+
+func (o *LogObserver) OnTermination(termination event.TerminationEvent) {
+	if !o.PrintPath {
+		return
+	}
+
+	logf("terminated as %s path", toString(termination.Kind))
+	o.logPath(termination.State)
+}
+
+func (o *LogObserver) OnSsaBlock(block event.SsaBlockEvent) {
+	if !o.PrintSMT {
+		return
+	}
+
+	var message bytes.Buffer
+
+	message.WriteString(ssaLogPrefix)
+	message.WriteString(" path ")
+	writeLogChroma(&message, smt.Value{Z3: block.PathCondition})
+
+	logBlock(block.Block, message.String())
+}
+
+func (o *LogObserver) OnSsaInstr(instr event.SsaInstrEvent) {
+	if !o.PrintSMT {
+		return
+	}
+
+	var message bytes.Buffer
+
+	message.WriteString(ssaLogPrefix)
+	message.WriteByte(' ')
+
+	if value, ok := instr.Instr.(gossa.Value); ok {
+		writeLogChroma(&message, ssa.Value{Go: value})
+		message.WriteString(" = ")
+	}
+
+	_, err := fancy.WriteChroma(&message, instr.Instr, lexTraceInstruction)
+	if err != nil {
+		fmt.Fprintf(&message, "<%v>", err)
+	}
+
+	logBlock(instr.Block, message.String())
+}
+
+func (o *LogObserver) OnLocalStore(store event.LocalStoreEvent) {
+	if !o.PrintSMT {
+		return
+	}
+
+	var message bytes.Buffer
+
+	message.WriteString(smtLogPrefix)
+	message.WriteByte(' ')
+	writeLogChroma(&message, ssa.Value{Go: store.SsaValue})
+	message.WriteString(" <- ")
+	writeLogChroma(&message, smt.Value{Z3: store.SmtValue})
+
+	logBlock(store.Block, message.String())
 }
 
 func toString(k event.TerminationKind) string {
@@ -41,7 +118,7 @@ func (o *LogObserver) logPath(state *State) {
 }
 
 func (o *LogObserver) logState(state *State) {
-	fun := state.Block().Parent().String()
+	fun := state.Block().Parent().Name()
 	pos := o.f.Position(state.IP.Instr().Pos())
 
 	if !pos.IsValid() {
@@ -50,7 +127,73 @@ func (o *LogObserver) logState(state *State) {
 		return
 	}
 
-	logff("%s:%s (%s)", pos.Filename, pos.Line, fun)
+	logff("%s:%d (%s)", pos.Filename, pos.Line, fun)
+}
+
+func lexTraceInstruction(instr gossa.Instruction) (chroma.Iterator, error) {
+	tokens, err := ssa.LexInstruction(instr)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // LexInstruction already provides error context.
+	}
+
+	function := instr.Parent()
+
+	return func() chroma.Token {
+		tok := tokens()
+		if tok.Type != chroma.NameLabel || function == nil {
+			return tok
+		}
+
+		index, err := strconv.Atoi(tok.Value)
+		if err == nil && index >= 0 && index < len(function.Blocks) {
+			tok.Value = blockName(function.Blocks[index])
+		}
+
+		return tok
+	}, nil
+}
+
+func logBlock(block *gossa.BasicBlock, message string) {
+	name := blockName(block)
+
+	// Keep each RGB channel at or above 96.
+	const (
+		brightBits  = 0x606060
+		channelMask = 0xff
+		redShift    = 16
+		greenShift  = 8
+	)
+
+	color := crc32.ChecksumIEEE([]byte(name)) | brightBits
+	red := color >> redShift & channelMask
+	green := color >> greenShift & channelMask
+	blue := color & channelMask
+
+	logf("\x1b[38;2;%d;%d;%dm%s\x1b[0m:\t%s", red, green, blue, name, message)
+}
+
+func blockName(block *gossa.BasicBlock) string {
+	return block.Parent().Name() + ":" + block.String()
+}
+
+func chromaLogPrefix(prefix string, kind chroma.TokenType) string {
+	var output bytes.Buffer
+
+	tokens := chroma.Literator(chroma.Token{Type: kind, Value: prefix})
+
+	err := formatters.TTY16m.Format(&output, fancy.TerminalStyle(), tokens)
+	if err != nil {
+		return prefix
+	}
+
+	return output.String()
+}
+
+func writeLogChroma(message *bytes.Buffer, value fancy.ChromaWriter) {
+	_, err := value.ChromaWriteTo(message)
+	if err != nil {
+		fmt.Fprintf(message, "<%v>", err)
+	}
 }
 
 func logff(format string, a ...any) {
