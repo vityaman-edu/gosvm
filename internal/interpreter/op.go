@@ -29,8 +29,8 @@ func (interp *Interpreter) interpretPhi(state *State, instr *gossa.Phi) ([]*Stat
 	return nil, nil
 }
 
-func (interp *Interpreter) interpretDebugRef(_ *State, instr *gossa.DebugRef) ([]*State, error) {
-	return nil, ssa.Errorf("DebugRef is not supported", instr.Pos())
+func (interp *Interpreter) interpretDebugRef(_ *State, _ *gossa.DebugRef) ([]*State, error) {
+	return nil, nil
 }
 
 func (interp *Interpreter) interpretBinOp(state *State, instr *gossa.BinOp) ([]*State, error) {

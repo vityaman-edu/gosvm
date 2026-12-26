@@ -46,6 +46,13 @@ func (state *State) RemainingInstrs() []ssa.Instruction {
 	return block.Instrs[first:]
 }
 
+func (state *State) ExecutedInstrs() []ssa.Instruction {
+	block := state.Block()
+	last := state.IP.instrIndex
+
+	return block.Instrs[:last+1]
+}
+
 func (state *State) Succs() []*ssa.BasicBlock {
 	return state.IP.this.Succs
 }

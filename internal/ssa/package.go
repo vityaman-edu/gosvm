@@ -72,7 +72,7 @@ func ParseToSSA(text, path string) Package {
 		DisableUnusedImportCheck: false,
 	}
 
-	buildMode := ssa.SanityCheckFunctions
+	buildMode := ssa.SanityCheckFunctions | ssa.GlobalDebug
 
 	ssaPkg, _, err := ssautil.BuildPackage(config, fileSet, pkg, files, buildMode)
 	if err != nil {

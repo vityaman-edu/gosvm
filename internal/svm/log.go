@@ -116,8 +116,10 @@ func (o *LogObserver) logPath(state *State) {
 
 	limit := maxPathLength
 
+	o.logTrans(state, nil)
+
 	for n := state; n != nil && 0 < limit; n = n.Parent {
-		o.logState(n)
+		o.logTrans(n.Parent, n)
 
 		limit--
 	}
@@ -127,17 +129,42 @@ func (o *LogObserver) logPath(state *State) {
 	}
 }
 
-func (o *LogObserver) logState(state *State) {
-	fun := state.Block().Parent().Name()
-	pos := ssa.InstrPos(o.f, state.IP.Instr())
+func (o *LogObserver) logTrans(src, dst *State) {
+	logff(
+		"%s -> %s",
+		o.statePos(src, suspendedPos, "<entry>"),
+		o.statePos(dst, entryPos, "<exit>"))
+}
 
-	if !pos.IsValid() {
-		logff("<unknown> (%s)", fun)
+func suspendedPos(state *State, fileSet *token.FileSet) token.Position {
+	_, end := ssa.InstrsPosRange(fileSet, state.ExecutedInstrs())
 
-		return
+	return end
+}
+
+func entryPos(state *State, fileSet *token.FileSet) token.Position {
+	start, _ := ssa.InstrsPosRange(fileSet, state.Block().Instrs)
+
+	return start
+}
+
+func (o *LogObserver) statePos(
+	state *State,
+	pos func(*State, *token.FileSet) token.Position,
+	nilLabel string,
+) string {
+	if state == nil {
+		return nilLabel
 	}
 
-	logff("%s:%d (%s)", pos.Filename, pos.Line, fun)
+	fun := state.Block().Parent().Name()
+	position := pos(state, o.f)
+
+	if !position.IsValid() {
+		return fmt.Sprintf("<unknown> (%s)", fun)
+	}
+
+	return fmt.Sprintf("%s:%d (%s)", position.Filename, position.Line, fun)
 }
 
 func lexTraceInstruction(instr gossa.Instruction) (chroma.Iterator, error) {
