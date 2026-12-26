@@ -13,12 +13,13 @@ import (
 )
 
 type loopInput struct {
-	Function  ssa.Function
-	FileSet   *token.FileSet
-	Limit     int
-	Seed      uint64
-	PrintSMT  bool
-	PrintPath bool
+	Function             ssa.Function
+	FileSet              *token.FileSet
+	Limit                int
+	Seed                 uint64
+	PrintSMT             bool
+	PrintPath            bool
+	PrintInterruptedPath bool
 }
 
 func loop(input loopInput) error {
@@ -28,9 +29,10 @@ func loop(input loopInput) error {
 	sched.Submit(state.Entrypoint(input.Function.Entry(), smt.NewZ3()))
 
 	observer := &LogObserver{
-		f:         input.FileSet,
-		PrintSMT:  input.PrintSMT,
-		PrintPath: input.PrintPath,
+		f:                    input.FileSet,
+		PrintSMT:             input.PrintSMT,
+		PrintPath:            input.PrintPath,
+		PrintInterruptedPath: input.PrintInterruptedPath,
 	}
 
 	interp := interpreter.New(observer)

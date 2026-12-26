@@ -41,19 +41,21 @@ func main() {
 	printSSA := flag.Bool("print-ssa", false, "print SSA to stderr")
 	printSMT := flag.Bool("print-smt", false, "print SMT to stderr")
 	printPath := flag.Bool("print-path", false, "print terminated paths to stderr")
+	printInterruptedPath := flag.Bool("print-interrupted-path", false, "print interrupted paths to stderr")
 
 	flag.Parse()
 
 	path := FlagPath()
 
 	svm.Go(svm.Input{
-		Text:      ParseText(path),
-		Path:      path,
-		Function:  *function,
-		Limit:     *limit,
-		Seed:      *seed,
-		PrintSSA:  *printSSA,
-		PrintSMT:  *printSMT,
-		PrintPath: *printPath,
+		Text:                 ParseText(path),
+		Path:                 path,
+		Function:             *function,
+		Limit:                *limit,
+		Seed:                 *seed,
+		PrintSSA:             *printSSA,
+		PrintSMT:             *printSMT,
+		PrintPath:            *printPath,
+		PrintInterruptedPath: *printInterruptedPath,
 	})
 }

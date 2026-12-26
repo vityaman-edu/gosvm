@@ -20,8 +20,9 @@ import (
 type LogObserver struct {
 	f *token.FileSet
 
-	PrintSMT  bool
-	PrintPath bool
+	PrintSMT             bool
+	PrintPath            bool
+	PrintInterruptedPath bool
 }
 
 //nolint:gochecknoglobals // Render the constant trace prefixes once.
@@ -33,7 +34,10 @@ var (
 var _ event.Observer = (*LogObserver)(nil)
 
 func (o *LogObserver) OnTermination(termination event.TerminationEvent) {
-	if !o.PrintPath {
+	kind := termination.Kind
+
+	if !o.PrintPath && kind != event.TerminationInterrupted ||
+		!o.PrintInterruptedPath && kind == event.TerminationInterrupted {
 		return
 	}
 
