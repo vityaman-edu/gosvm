@@ -42,6 +42,10 @@ func (f TestFile) writeFile(buf *bytes.Buffer) {
 		fmt.Fprintln(buf, `"fmt"`)
 	}
 
+	if f.needsMath() {
+		fmt.Fprintln(buf, `"math"`)
+	}
+
 	fmt.Fprintln(buf, `"testing"`)
 	fmt.Fprint(buf, ")\n\n")
 
@@ -55,6 +59,20 @@ func (f TestFile) hasParams() bool {
 	for _, suite := range f.Suites {
 		if len(suite.Function.Go.Params) > 0 {
 			return true
+		}
+	}
+
+	return false
+}
+
+func (f TestFile) needsMath() bool {
+	for _, suite := range f.Suites {
+		for _, testCase := range suite.Cases {
+			for _, arg := range testCase.Args {
+				if strings.HasPrefix(arg.Value, "math.") {
+					return true
+				}
+			}
 		}
 	}
 
@@ -218,6 +236,8 @@ func verb(typ types.Type) string {
 		return "%d"
 	case types.Bool:
 		return "%t"
+	case types.Float32, types.Float64:
+		return "%g"
 	default:
 		panic(fmt.Sprintf("unsupported type %s", typ))
 	}

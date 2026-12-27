@@ -25,7 +25,38 @@ func goLiteral(value z3.Value) string {
 
 		return strconv.FormatBool(b)
 
+	case z3.Float:
+		return goFloatLiteral(value)
+
 	default:
 		panic(fmt.Sprintf("unsupported value sort %s", value.Sort()))
 	}
+}
+
+func goFloatLiteral(value z3.Float) string {
+	bigValue, ok := value.AsBigFloat()
+	if !ok {
+		panic(fmt.Sprintf("unsupported float value %s", value))
+	}
+
+	if bigValue == nil {
+		return "math.NaN()"
+	}
+
+	if bigValue.IsInf() {
+		if bigValue.Signbit() {
+			return "math.Inf(-1)"
+		}
+
+		return "math.Inf(1)"
+	}
+
+	floatValue, _ := bigValue.Float64()
+
+	bits := 64
+	if ebits, _ := value.Sort().FloatSize(); ebits == 8 { //nolint:mnd // IEEE 754 binary32.
+		bits = 32
+	}
+
+	return strconv.FormatFloat(floatValue, 'g', -1, bits)
 }
