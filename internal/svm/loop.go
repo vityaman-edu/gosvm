@@ -1,11 +1,8 @@
 package svm
 
 import (
-	"bytes"
-	"fmt"
 	"go/token"
 	"math/rand/v2"
-	"os"
 
 	"github.com/vityaman-edu/gosvm/internal/event"
 	"github.com/vityaman-edu/gosvm/internal/interpreter"
@@ -19,13 +16,12 @@ import (
 type loopInput struct {
 	Function ssa.Function
 	FileSet  *token.FileSet
-	UTPath   string
 	Limit    int
 	Seed     uint64
 	LogConf  LogConfig
 }
 
-func loop(input loopInput) error {
+func loop(input loopInput) ut.TestSuite {
 	solver := newZ3(&input)
 
 	logging := &LogObserver{f: input.FileSet, conf: input.LogConf}
@@ -67,7 +63,7 @@ func loop(input loopInput) error {
 		})
 	}
 
-	return writeUT(testing.Suite, input.UTPath)
+	return testing.Suite
 }
 
 func entrypoint(function ssa.Function, solver *smt.Z3) *State {
@@ -86,28 +82,6 @@ func entrypoint(function ssa.Function, solver *smt.Z3) *State {
 	}
 
 	return entry
-}
-
-func writeUT(suite ut.TestSuite, path string) error {
-	var buf bytes.Buffer
-
-	_, err := suite.WriteTo(&buf)
-	if err != nil {
-		return fmt.Errorf("render unit test file %q: %w", path, err)
-	}
-
-	file, err := os.Create(path) //nolint:gosec // The path is a user-provided argument.
-	if err != nil {
-		return fmt.Errorf("create unit test file %q: %w", path, err)
-	}
-	defer file.Close() //nolint:errcheck // The write result is checked explicitly.
-
-	_, err = file.Write(buf.Bytes())
-	if err != nil {
-		return fmt.Errorf("write unit test file %q: %w", path, err)
-	}
-
-	return nil
 }
 
 func newZ3(input *loopInput) *smt.Z3 {

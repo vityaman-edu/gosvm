@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/vityaman-edu/gosvm/internal/svm"
@@ -40,7 +41,7 @@ func FlagPath() string {
 	return stdinPath
 }
 
-func ResolveUTPath(utPath, path, function string) string {
+func ResolveUTPath(utPath, path string) string {
 	if utPath != autoUTPath {
 		return utPath
 	}
@@ -49,7 +50,7 @@ func ResolveUTPath(utPath, path, function string) string {
 		return stderrPath
 	}
 
-	name := strings.TrimSuffix(filepath.Base(path), ".go") + "_" + function + "_gosvm_test.go"
+	name := strings.TrimSuffix(filepath.Base(path), ".go") + "_gosvm_test.go"
 
 	return filepath.Join(filepath.Dir(path), name)
 }
@@ -58,7 +59,7 @@ func main() {
 	defaultLimit := 128
 	defaultSeed := uint64(1)
 
-	function := flag.String("function", "", "function name to analyze")
+	functionRe := flag.String("function-re", "", "regular expression to select the functions; empty matches all")
 	limit := flag.Int("limit", defaultLimit, "maximum number of scheduler polls")
 	seed := flag.Uint64("seed", defaultSeed, "random seed")
 	utPath := flag.String("ut-path", defaultUTPath, "path to write the generated test file; 'auto' picks it near input")
@@ -72,17 +73,17 @@ func main() {
 	path := FlagPath()
 
 	svm.Go(&svm.Input{
-		Text:     ParseText(path),
-		Path:     path,
-		Function: *function,
-		Limit:    *limit,
-		Seed:     *seed,
-		PrintSSA: *printSSA,
+		Text:       ParseText(path),
+		Path:       path,
+		FunctionRe: regexp.MustCompile(*functionRe),
+		Limit:      *limit,
+		Seed:       *seed,
+		PrintSSA:   *printSSA,
 		LogConf: svm.LogConfig{
 			PrintSMT:             *printSMT,
 			PrintPath:            *printPath,
 			PrintInterruptedPath: *printInterruptedPath,
 		},
-		UTPath: ResolveUTPath(*utPath, path, *function),
+		UTPath: ResolveUTPath(*utPath, path),
 	})
 }

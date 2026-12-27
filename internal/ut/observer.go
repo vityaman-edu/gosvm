@@ -3,7 +3,6 @@ package ut
 import (
 	"github.com/vityaman-edu/gosvm/internal/event"
 	"github.com/vityaman-edu/gosvm/internal/smt"
-	"github.com/vityaman-edu/gosvm/internal/state"
 )
 
 type UTObserver struct {
@@ -11,13 +10,26 @@ type UTObserver struct {
 	Suite TestSuite
 }
 
-func (o *UTObserver) OnTermination(termination event.TerminationEvent) {
-	switch s := o.Z3.Check(termination.State.PC).(type) {
+func (o *UTObserver) OnTermination(term event.TerminationEvent) {
+	switch term.Kind {
+	case event.TerminationExit:
+		// accept
+	case event.TerminationPanic:
+		// accept
+	case event.TerminationUnsupported:
+		return
+	case event.TerminationUnsat:
+		return
+	case event.TerminationInterrupted:
+		return
+	}
+
+	switch s := o.Z3.Check(term.State.PC).(type) {
 	case smt.Unsat:
 		// do nothing
 
 	case smt.Sat:
-		o.OnSAT(s, termination.State)
+		o.OnSAT(s, term)
 
 	case smt.Unknown:
 		// do nothing
@@ -36,11 +48,11 @@ func (o *UTObserver) OnSsaBlock(_ event.SsaBlockEvent) {
 func (o *UTObserver) OnSsaInstr(_ event.SsaInstrEvent) {
 }
 
-func (o *UTObserver) OnSAT(sat smt.Sat, st *state.State) {
-	test := TestCase{Args: nil}
+func (o *UTObserver) OnSAT(sat smt.Sat, term event.TerminationEvent) {
+	test := TestCase{Args: nil, IsPanic: term.Kind == event.TerminationPanic}
 
 	for _, param := range o.Suite.Function.Go.Params {
-		z3v, ok := st.Locals.Get(param)
+		z3v, ok := term.State.Locals.Get(param)
 		if !ok {
 			continue
 		}

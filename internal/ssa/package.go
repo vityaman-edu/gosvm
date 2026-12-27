@@ -7,6 +7,8 @@ import (
 	"go/parser"
 	"go/token"
 	"go/types"
+	"slices"
+	"strings"
 
 	"golang.org/x/tools/go/ssa"
 	"golang.org/x/tools/go/ssa/ssautil"
@@ -25,13 +27,22 @@ func (p Package) Functions() []Function {
 	var functions []Function
 
 	for _, m := range p.Go.Members {
-		f, ok := m.(*ssa.Function)
+		function, ok := m.(*ssa.Function)
 		if !ok {
 			continue
 		}
 
-		functions = append(functions, Function{f})
+		name := function.Name()
+		if name == "init" || strings.HasPrefix(name, "init#") {
+			continue
+		}
+
+		functions = append(functions, Function{function})
 	}
+
+	slices.SortFunc(functions, func(a, b Function) int {
+		return strings.Compare(a.Go.Name(), b.Go.Name())
+	})
 
 	return functions
 }

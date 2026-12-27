@@ -11,10 +11,10 @@ import (
 	"unicode/utf8"
 )
 
-func (p TestSuite) WriteTo(writer io.Writer) (int64, error) {
+func (f TestFile) WriteTo(writer io.Writer) (int64, error) {
 	var buf bytes.Buffer
 
-	p.writeFile(&buf)
+	f.writeFile(&buf)
 
 	source, err := format.Source(buf.Bytes())
 	if err != nil {
@@ -29,25 +29,67 @@ func (p TestSuite) WriteTo(writer io.Writer) (int64, error) {
 	return int64(written), nil
 }
 
-func (p TestSuite) writeFile(buf *bytes.Buffer) {
-	function := p.Function.Go
+func (f TestFile) writeFile(buf *bytes.Buffer) {
+	fmt.Fprintf(buf, "package %s\n\n", f.Package.Go.Pkg.Name())
 
-	fmt.Fprintf(buf, "package %s\n\n", function.Pkg.Pkg.Name())
+	if len(f.Suites) == 0 {
+		return
+	}
 
 	fmt.Fprintln(buf, "import (")
 
-	if len(function.Params) > 0 {
+	if f.hasParams() {
 		fmt.Fprintln(buf, `"fmt"`)
 	}
 
 	fmt.Fprintln(buf, `"testing"`)
 	fmt.Fprint(buf, ")\n\n")
 
+	for _, suite := range f.Suites {
+		suite.writeTest(buf)
+		fmt.Fprintln(buf)
+	}
+}
+
+func (f TestFile) hasParams() bool {
+	for _, suite := range f.Suites {
+		if len(suite.Function.Go.Params) > 0 {
+			return true
+		}
+	}
+
+	return false
+}
+
+func (p TestSuite) writeTest(buf *bytes.Buffer) {
+	function := p.Function.Go
+
 	fmt.Fprintf(buf, "func %s(t *testing.T) {\n", testName(function.Name()))
-	p.writeTable(buf)
-	fmt.Fprintln(buf)
-	p.writeRun(buf)
+
+	if len(function.Params) == 0 {
+		p.writeCall(buf)
+	} else {
+		p.writeTable(buf)
+		fmt.Fprintln(buf)
+		p.writeRun(buf)
+	}
+
 	fmt.Fprintln(buf, "}")
+}
+
+func (p TestSuite) writeCall(buf *bytes.Buffer) {
+	function := p.Function.Go
+
+	if p.hasPanic() {
+		fmt.Fprintln(buf, "defer func() {")
+		fmt.Fprintln(buf, "if r := recover(); r == nil {")
+		fmt.Fprintln(buf, `t.Errorf("expected panic")`)
+		fmt.Fprintln(buf, "}")
+		fmt.Fprintln(buf, "}()")
+		fmt.Fprintln(buf)
+	}
+
+	fmt.Fprintf(buf, "%s%s()\n", discard(function.Signature.Results().Len()), function.Name())
 }
 
 func (p TestSuite) writeTable(buf *bytes.Buffer) {
@@ -59,18 +101,26 @@ func (p TestSuite) writeTable(buf *bytes.Buffer) {
 		fmt.Fprintf(buf, "%s %s\n", param.Name(), param.Type().String())
 	}
 
+	if p.hasPanic() {
+		fmt.Fprintln(buf, "isPanic bool")
+	}
+
 	fmt.Fprintln(buf, "}{")
 
-	for _, c := range p.Cases {
+	for _, testCase := range p.Cases {
 		fmt.Fprintln(buf, "{")
 
 		for _, param := range params {
-			arg, ok := c.arg(param.Name())
+			arg, ok := testCase.arg(param.Name())
 			if !ok {
 				panic(fmt.Sprintf("test case has no value for parameter %q", param.Name()))
 			}
 
 			fmt.Fprintf(buf, "%s: %s,\n", param.Name(), literal(param.Type(), arg))
+		}
+
+		if testCase.IsPanic {
+			fmt.Fprintln(buf, "isPanic: true,")
 		}
 
 		fmt.Fprintln(buf, "},")
@@ -84,9 +134,35 @@ func (p TestSuite) writeRun(buf *bytes.Buffer) {
 
 	fmt.Fprintln(buf, "for _, tt := range tests {")
 	fmt.Fprintf(buf, "t.Run(%s, func(t *testing.T) {\n", p.runName())
+
+	if p.hasPanic() {
+		p.writeRecover(buf)
+	}
+
 	fmt.Fprintf(buf, "%s%s(%s)\n", discard(function.Signature.Results().Len()), function.Name(), p.args())
 	fmt.Fprintln(buf, "})")
 	fmt.Fprintln(buf, "}")
+}
+
+func (p TestSuite) writeRecover(buf *bytes.Buffer) {
+	fmt.Fprintln(buf, "if tt.isPanic {")
+	fmt.Fprintln(buf, "defer func() {")
+	fmt.Fprintln(buf, "if r := recover(); r == nil {")
+	fmt.Fprintln(buf, `t.Errorf("expected panic")`)
+	fmt.Fprintln(buf, "}")
+	fmt.Fprintln(buf, "}()")
+	fmt.Fprintln(buf, "}")
+	fmt.Fprintln(buf)
+}
+
+func (p TestSuite) hasPanic() bool {
+	for _, testCase := range p.Cases {
+		if testCase.IsPanic {
+			return true
+		}
+	}
+
+	return false
 }
 
 func (p TestSuite) runName() string {

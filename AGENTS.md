@@ -24,4 +24,7 @@
 
 - Speak ASD-STE100 english, be concise.
 
-- Do not write comments in source files
+- Do not write comments in source files.
+
+- Do not add Go unit tests, check only via stdin/stdout
+  or integration tests.
