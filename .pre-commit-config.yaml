@@ -58,3 +58,11 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
+
+      - id: gosvm-test
+        name: GoSVM Test
+        entry: bash scripts/precommit/gosvm/test.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [manual]

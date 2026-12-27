@@ -71,3 +71,6 @@ jobs:
 
       - name: Go Scan
         run: nix develop --command pre-commit run go-scan --all-files
+
+      - name: GoSVM Test
+        run: nix develop --command pre-commit run gosvm-test --all-files --hook-stage manual
