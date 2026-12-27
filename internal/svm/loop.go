@@ -20,20 +20,20 @@ type loopInput struct {
 	LogConf  LogConfig
 }
 
-func loop(input loopInput) error {
-	z3 := newZ3(&input)
+func loop(input loopInput) {
+	solver := newZ3(&input)
 
 	inner := scheduler.NewEisenhower(scheduler.NewRandom[*State](rand.NewPCG(input.Seed, 0)))
 	sched := scheduler.NewLimited(input.Limit, inner)
 
-	sched.Submit(state.Entrypoint(input.Function.Entry(), z3))
+	sched.Submit(state.Entrypoint(input.Function.Entry(), solver))
 
 	observer := &LogObserver{
 		f:    input.FileSet,
 		conf: input.LogConf,
 	}
 
-	interp := interpreter.New(observer)
+	interp := interpreter.New(solver, observer)
 
 	for {
 		pred, ok := sched.Poll()
@@ -41,19 +41,7 @@ func loop(input loopInput) error {
 			break
 		}
 
-		// dump false path prunning
-		if v, isLiteral := pred.PC.AsBool(); isLiteral && !v {
-			continue
-		}
-
-		next, err := interp.Interpret(pred)
-		if err != nil {
-			return err
-		}
-
-		if interpreter.IsExit(next) {
-			continue
-		}
+		next := interp.Interpret(pred)
 
 		for _, ctx := range next {
 			sched.Submit(ctx)
@@ -66,13 +54,11 @@ func loop(input loopInput) error {
 			break
 		}
 
-		interp.Observer.OnTermination(event.TerminationEvent{
+		observer.OnTermination(event.TerminationEvent{
 			State: interrupted,
 			Kind:  event.TerminationInterrupted,
 		})
 	}
-
-	return nil
 }
 
 func newZ3(input *loopInput) *smt.Z3 {

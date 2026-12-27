@@ -7,24 +7,24 @@ import (
 	gossa "golang.org/x/tools/go/ssa"
 )
 
-func (interp *Interpreter) interpretJump(state *State, _ *gossa.Jump) ([]*State, error) {
+func (interp *Interpreter) interpretJump(state *State, _ *gossa.Jump) []*State {
 	succs := state.Succs()
 
 	then := state.Clone(ReasonJump)
 	then.GoTo(succs[0])
 
-	return []*State{then}, nil
+	return []*State{then}
 }
 
-func (interp *Interpreter) interpretIf(state *State, instr *gossa.If) ([]*State, error) {
+func (interp *Interpreter) interpretIf(state *State, instr *gossa.If) []*State {
 	condV, err := translateValue(state, instr.Cond)
 	if err != nil {
-		return nil, err
+		return interp.unsupported(state)
 	}
 
 	cond, okk := condV.(z3.Bool)
 	if !okk {
-		return nil, ssa.Errorf("expected Bool If condition, got %s", instr.Pos(), cond.Sort())
+		return interp.unsupported(state)
 	}
 
 	succs := state.Succs()
@@ -37,13 +37,23 @@ func (interp *Interpreter) interpretIf(state *State, instr *gossa.If) ([]*State,
 	brElse.PC = state.Z3.Simplify(brElse.PC.And(cond.Not()))
 	brElse.GoTo(succs[1])
 
-	return []*State{brThen, brElse}, nil
+	nexts := []*State{}
+
+	for _, branch := range []*State{brThen, brElse} {
+		if interp.z3.IsMaybeSAT(branch.PC) {
+			nexts = append(nexts, branch)
+		} else {
+			interp.observer.OnTermination(event.TerminationEvent{State: branch, Kind: event.TerminationUnsat})
+		}
+	}
+
+	return nexts
 }
 
-func (interp *Interpreter) interpretCall(state *State, instr *gossa.Call) ([]*State, error) {
+func (interp *Interpreter) interpretCall(state *State, instr *gossa.Call) []*State {
 	callee := instr.Call.StaticCallee()
 	if callee == nil {
-		return nil, ssa.Errorf("Call to statically unknown calee is not supported", instr.Pos())
+		return interp.unsupported(state)
 	}
 
 	frame := state.Clone(ReasonCall)
@@ -55,7 +65,7 @@ func (interp *Interpreter) interpretCall(state *State, instr *gossa.Call) ([]*St
 	args := instr.Call.Args
 
 	if len(params) != len(args) {
-		return nil, ssa.Errorf("Call arguments count mismatch, expected %s, got %s", instr.Pos(), len(params), len(args))
+		return interp.unsupported(state)
 	}
 
 	for index := range args {
@@ -63,31 +73,29 @@ func (interp *Interpreter) interpretCall(state *State, instr *gossa.Call) ([]*St
 
 		argV, err := translateValue(state, arg)
 		if err != nil {
-			return nil, err
+			return interp.unsupported(state)
 		}
 
 		interp.store(frame, param, argV)
 	}
 
-	return []*State{frame}, nil
+	return []*State{frame}
 }
 
-func (interp *Interpreter) interpretReturn(state *State, instr *gossa.Return) ([]*State, error) {
+func (interp *Interpreter) interpretReturn(state *State, instr *gossa.Return) []*State {
 	caller := state.Caller
 
 	if caller == nil {
-		interp.Observer.OnTermination(event.TerminationEvent{State: state, Kind: event.TerminationExit})
-
-		return []*State{nil}, nil
+		return interp.terminate(state, event.TerminationExit)
 	}
 
 	callee, ok := caller.IP.Instr().(*gossa.Call)
 	if !ok {
-		return nil, ssa.Errorf("Return not to callee: wtf?!", instr.Pos())
+		return interp.unsupported(state)
 	}
 
 	if 1 < len(instr.Results) {
-		return nil, ssa.Errorf("Multiple return values are not supported", instr.Pos())
+		return interp.unsupported(state)
 	}
 
 	resume := caller.Clone(ReasonReturn)
@@ -98,20 +106,17 @@ func (interp *Interpreter) interpretReturn(state *State, instr *gossa.Return) ([
 
 		smtV, err := translateValue(state, ssaV)
 		if err != nil {
-			return nil, err
+			return interp.unsupported(state)
 		}
 
 		interp.store(resume, callee, smtV)
 	}
 
-	resume.IP.Inc()
 	resume.PC = state.PC
 
-	return []*State{resume}, nil
+	return interp.next(resume)
 }
 
-func (interp *Interpreter) interpretPanic(state *State, _ *gossa.Panic) ([]*State, error) {
-	interp.Observer.OnTermination(event.TerminationEvent{State: state, Kind: event.TerminationPanic})
-
-	return []*State{nil}, nil
+func (interp *Interpreter) interpretPanic(state *State, _ *gossa.Panic) []*State {
+	return interp.terminate(state, event.TerminationPanic)
 }

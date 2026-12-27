@@ -44,16 +44,13 @@ func goSSA(pkg ssa.Package, input Input) error {
 		return fmt.Errorf("look up function %q: %w", input.Function, err)
 	}
 
-	err = loop(loopInput{
+	loop(loopInput{
 		Function: function,
 		FileSet:  pkg.FileSet,
 		Limit:    input.Limit,
 		Seed:     input.Seed,
 		LogConf:  input.LogConf,
 	})
-	if err != nil {
-		return err
-	}
 
 	return nil
 }

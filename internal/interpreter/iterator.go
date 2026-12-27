@@ -1,14 +1,11 @@
 package interpreter
 
-import (
-	"github.com/vityaman-edu/gosvm/internal/ssa"
-	gossa "golang.org/x/tools/go/ssa"
-)
+import gossa "golang.org/x/tools/go/ssa"
 
-func (interp *Interpreter) interpretNext(_ *State, instr *gossa.Next) ([]*State, error) {
-	return nil, ssa.Errorf("Next is not supported", instr.Pos())
+func (interp *Interpreter) interpretNext(state *State, _ *gossa.Next) []*State {
+	return interp.unsupported(state)
 }
 
-func (interp *Interpreter) interpretRange(_ *State, instr *gossa.Range) ([]*State, error) {
-	return nil, ssa.Errorf("Range is not supported", instr.Pos())
+func (interp *Interpreter) interpretRange(state *State, _ *gossa.Range) []*State {
+	return interp.unsupported(state)
 }

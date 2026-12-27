@@ -32,8 +32,8 @@ func NewZ3(conf Z3Config) *Z3 {
 		conf.HeavyCheckTimeout = HeavyCheckTimeoutDefault
 	}
 
+	// see https://github.com/vityaman-edu/gosvm/issues/12
 	zconf := z3.NewContextConfig()
-	zconf.SetUint("smt.random_seed", conf.RandomSeed)
 
 	return &Z3{
 		ctx:  z3.NewContext(zconf),

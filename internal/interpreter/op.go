@@ -1,19 +1,16 @@
 package interpreter
 
 import (
-	"fmt"
-
 	"github.com/ebukreev/go-z3/z3"
 	"github.com/vityaman-edu/gosvm/internal/event"
-	"github.com/vityaman-edu/gosvm/internal/ssa"
 	gossa "golang.org/x/tools/go/ssa"
 )
 
-func (interp *Interpreter) interpretPhi(state *State, instr *gossa.Phi) ([]*State, error) {
+func (interp *Interpreter) interpretPhi(state *State, instr *gossa.Phi) []*State {
 	edgeIndex := state.IP.EdgeIndex()
 
 	if edgeIndex == -1 {
-		return nil, ssa.Errorf("expected edgeIndex for Phi, got none", instr.Pos())
+		return interp.unsupported(state)
 	}
 
 	target := instr
@@ -21,40 +18,40 @@ func (interp *Interpreter) interpretPhi(state *State, instr *gossa.Phi) ([]*Stat
 
 	value, err := translateValue(state, source)
 	if err != nil {
-		return nil, fmt.Errorf("translate phi operand: %w", err)
+		return interp.unsupported(state)
 	}
 
 	interp.store(state, target, value)
 
-	return nil, nil
+	return interp.next(state)
 }
 
-func (interp *Interpreter) interpretDebugRef(_ *State, _ *gossa.DebugRef) ([]*State, error) {
-	return nil, nil
+func (interp *Interpreter) interpretDebugRef(state *State, _ *gossa.DebugRef) []*State {
+	return interp.next(state)
 }
 
-func (interp *Interpreter) interpretBinOp(state *State, instr *gossa.BinOp) ([]*State, error) {
-	return nil, interp.interpretValue(state, instr)
+func (interp *Interpreter) interpretBinOp(state *State, instr *gossa.BinOp) []*State {
+	return interp.interpretValue(state, instr)
 }
 
-func (interp *Interpreter) interpretUnOp(state *State, instr *gossa.UnOp) ([]*State, error) {
-	return nil, interp.interpretValue(state, instr)
+func (interp *Interpreter) interpretUnOp(state *State, instr *gossa.UnOp) []*State {
+	return interp.interpretValue(state, instr)
 }
 
-func (interp *Interpreter) interpretValue(state *State, instr gossa.Value) error {
+func (interp *Interpreter) interpretValue(state *State, instr gossa.Value) []*State {
 	value, err := translateValue(state, instr)
 	if err != nil {
-		return err
+		return interp.unsupported(state)
 	}
 
 	interp.store(state, instr, value)
 
-	return nil
+	return interp.next(state)
 }
 
 func (interp *Interpreter) store(state *State, ssaV gossa.Value, z3V z3.Value) {
 	smtV := state.Store(ssaV, z3V)
-	interp.Observer.OnLocalStore(event.LocalStoreEvent{
+	interp.observer.OnLocalStore(event.LocalStoreEvent{
 		Block:    state.Block(),
 		SsaValue: ssaV,
 		SmtValue: smtV,

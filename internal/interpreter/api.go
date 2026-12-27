@@ -2,45 +2,62 @@ package interpreter
 
 import (
 	"github.com/vityaman-edu/gosvm/internal/event"
-	"github.com/vityaman-edu/gosvm/internal/ssa"
+	"github.com/vityaman-edu/gosvm/internal/smt"
 	gossa "golang.org/x/tools/go/ssa"
 )
 
 type Interpreter struct {
-	Observer Observer
+	observer Observer
+	z3       *smt.Z3
 }
 
-func New(observer Observer) *Interpreter {
+func New(z3 *smt.Z3, observer Observer) *Interpreter {
 	return &Interpreter{
-		Observer: observer,
+		observer: observer,
+		z3:       z3,
 	}
 }
 
-func (interp *Interpreter) Interpret(state *State) ([]*State, error) {
-	block := state.Block()
-
-	interp.Observer.OnSsaBlock(event.SsaBlockEvent{Block: block, PathCondition: state.PC})
+func (interp *Interpreter) Interpret(state *State) []*State {
+	var block *gossa.BasicBlock
 
 	for {
+		if entered := state.Block(); entered != block {
+			block = entered
+			interp.observer.OnSsaBlock(event.SsaBlockEvent{Block: block, PathCondition: state.PC})
+		}
+
 		instr := state.IP.Instr()
 
-		interp.Observer.OnSsaInstr(event.SsaInstrEvent{Block: block, Instr: instr})
+		interp.observer.OnSsaInstr(event.SsaInstrEvent{Block: block, Instr: instr})
 
-		nxt, err := interp.interpretInstr(state, instr)
-		if err != nil {
-			return nil, err
+		nxt := interp.interpretInstr(state, instr)
+		if len(nxt) != 1 {
+			return nxt
 		}
 
-		if len(nxt) != 0 {
-			return nxt, nil
-		}
-
-		state.IP.Inc()
+		state = nxt[0]
 	}
+}
+
+func (interp *Interpreter) terminate(state *State, kind event.TerminationKind) []*State {
+	interp.observer.OnTermination(event.TerminationEvent{State: state, Kind: kind})
+
+	return nil
+}
+
+func (interp *Interpreter) unsupported(state *State) []*State {
+	return interp.terminate(state, event.TerminationUnsupported)
+}
+
+func (interp *Interpreter) next(state *State) []*State {
+	state.IP.Inc()
+
+	return []*State{state}
 }
 
 //nolint:cyclop,gocyclo,funlen // Each SSA instruction type dispatches to its own handler.
-func (interp *Interpreter) interpretInstr(state *State, instr gossa.Instruction) ([]*State, error) {
+func (interp *Interpreter) interpretInstr(state *State, instr gossa.Instruction) []*State {
 	switch instr := instr.(type) {
 	case *gossa.Jump:
 		return interp.interpretJump(state, instr)
@@ -124,11 +141,6 @@ func (interp *Interpreter) interpretInstr(state *State, instr gossa.Instruction)
 		return interp.interpretSend(state, instr)
 
 	default:
-		return nil, ssa.Errorf("unsupported SSA instruction type %T", instr.Pos(), instr)
+		return interp.unsupported(state)
 	}
-}
-
-// IsExit reports whether next is a termination marker: a single nil state.
-func IsExit(next []*State) bool {
-	return len(next) == 1 && next[0] == nil
 }
