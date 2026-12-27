@@ -48,14 +48,16 @@ func main() {
 	path := FlagPath()
 
 	svm.Go(svm.Input{
-		Text:                 ParseText(path),
-		Path:                 path,
-		Function:             *function,
-		Limit:                *limit,
-		Seed:                 *seed,
-		PrintSSA:             *printSSA,
-		PrintSMT:             *printSMT,
-		PrintPath:            *printPath,
-		PrintInterruptedPath: *printInterruptedPath,
+		Text:     ParseText(path),
+		Path:     path,
+		Function: *function,
+		Limit:    *limit,
+		Seed:     *seed,
+		PrintSSA: *printSSA,
+		LogConf: svm.LogConfig{
+			PrintSMT:             *printSMT,
+			PrintPath:            *printPath,
+			PrintInterruptedPath: *printInterruptedPath,
+		},
 	})
 }

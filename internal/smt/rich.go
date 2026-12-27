@@ -12,10 +12,28 @@ func (z *Z3) Bool(b bool) z3.Bool {
 
 //nolint:ireturn // preserve concrete type
 func (z *Z3) Simplify[T z3.Value](x T) T {
-	y, ok := z.ctx.Simplify(x, z.config).(T)
+	y, ok := z.ctx.Simplify(x, z.ctx.Config()).(T)
 	if !ok {
 		panic(fmt.Sprintf("simplification changed a type %s", x.Sort()))
 	}
 
 	return y
+}
+
+func (z *Z3) IsMaybeSAT(expr z3.Bool) bool {
+	timeout := z.conf.LightCheckTimeout.Milliseconds()
+	if timeout <= 0 {
+		panic("invalid light check timeout")
+	}
+
+	c := z.ctx.Config()
+
+	c.SetUint("timeout", uint(timeout))
+	defer c.SetUint("timeout", 0)
+
+	s := z3.NewSolver(z.ctx)
+	s.Assert(expr)
+	sat, err := s.Check()
+
+	return sat || err != nil
 }

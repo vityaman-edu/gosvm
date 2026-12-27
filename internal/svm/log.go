@@ -17,12 +17,15 @@ import (
 	gossa "golang.org/x/tools/go/ssa"
 )
 
-type LogObserver struct {
-	f *token.FileSet
-
+type LogConfig struct {
 	PrintSMT             bool
 	PrintPath            bool
 	PrintInterruptedPath bool
+}
+
+type LogObserver struct {
+	f    *token.FileSet
+	conf LogConfig
 }
 
 //nolint:gochecknoglobals // Render the constant trace prefixes once.
@@ -36,8 +39,8 @@ var _ event.Observer = (*LogObserver)(nil)
 func (o *LogObserver) OnTermination(termination event.TerminationEvent) {
 	kind := termination.Kind
 
-	if !o.PrintPath && kind != event.TerminationInterrupted ||
-		!o.PrintInterruptedPath && kind == event.TerminationInterrupted {
+	if !o.conf.PrintPath && kind != event.TerminationInterrupted ||
+		!o.conf.PrintInterruptedPath && kind == event.TerminationInterrupted {
 		return
 	}
 
@@ -46,7 +49,7 @@ func (o *LogObserver) OnTermination(termination event.TerminationEvent) {
 }
 
 func (o *LogObserver) OnSsaBlock(block event.SsaBlockEvent) {
-	if !o.PrintSMT {
+	if !o.conf.PrintSMT {
 		return
 	}
 
@@ -60,7 +63,7 @@ func (o *LogObserver) OnSsaBlock(block event.SsaBlockEvent) {
 }
 
 func (o *LogObserver) OnSsaInstr(instr event.SsaInstrEvent) {
-	if !o.PrintSMT {
+	if !o.conf.PrintSMT {
 		return
 	}
 
@@ -83,7 +86,7 @@ func (o *LogObserver) OnSsaInstr(instr event.SsaInstrEvent) {
 }
 
 func (o *LogObserver) OnLocalStore(store event.LocalStoreEvent) {
-	if !o.PrintSMT {
+	if !o.conf.PrintSMT {
 		return
 	}
 

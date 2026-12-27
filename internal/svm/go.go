@@ -9,15 +9,13 @@ import (
 )
 
 type Input struct {
-	Text                 string
-	Path                 string
-	Function             string
-	Limit                int
-	Seed                 uint64
-	PrintSSA             bool
-	PrintSMT             bool
-	PrintPath            bool
-	PrintInterruptedPath bool
+	Text     string
+	Path     string
+	Function string
+	Limit    int
+	Seed     uint64
+	PrintSSA bool
+	LogConf  LogConfig
 }
 
 func Go(input Input) {
@@ -47,13 +45,11 @@ func goSSA(pkg ssa.Package, input Input) error {
 	}
 
 	err = loop(loopInput{
-		Function:             function,
-		FileSet:              pkg.FileSet,
-		Limit:                input.Limit,
-		Seed:                 input.Seed,
-		PrintSMT:             input.PrintSMT,
-		PrintPath:            input.PrintPath,
-		PrintInterruptedPath: input.PrintInterruptedPath,
+		Function: function,
+		FileSet:  pkg.FileSet,
+		Limit:    input.Limit,
+		Seed:     input.Seed,
+		LogConf:  input.LogConf,
 	})
 	if err != nil {
 		return err

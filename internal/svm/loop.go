@@ -13,26 +13,27 @@ import (
 )
 
 type loopInput struct {
-	Function             ssa.Function
-	FileSet              *token.FileSet
-	Limit                int
-	Seed                 uint64
-	PrintSMT             bool
-	PrintPath            bool
-	PrintInterruptedPath bool
+	Function ssa.Function
+	FileSet  *token.FileSet
+	Limit    int
+	Seed     uint64
+	LogConf  LogConfig
 }
 
 func loop(input loopInput) error {
 	inner := scheduler.NewEisenhower(scheduler.NewRandom[*State](rand.NewPCG(input.Seed, 0)))
 	sched := scheduler.NewLimited(input.Limit, inner)
 
-	sched.Submit(state.Entrypoint(input.Function.Entry(), smt.NewZ3()))
+	z := smt.NewZ3(smt.Z3Config{
+		LightCheckTimeout: smt.LightCheckTimeoutDefault,
+		HeavyCheckTimeout: smt.HeavyCheckTimeoutDefault,
+	})
+
+	sched.Submit(state.Entrypoint(input.Function.Entry(), z))
 
 	observer := &LogObserver{
-		f:                    input.FileSet,
-		PrintSMT:             input.PrintSMT,
-		PrintPath:            input.PrintPath,
-		PrintInterruptedPath: input.PrintInterruptedPath,
+		f:    input.FileSet,
+		conf: input.LogConf,
 	}
 
 	interp := interpreter.New(observer)
