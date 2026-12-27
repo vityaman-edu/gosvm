@@ -46,13 +46,13 @@ go build -o ./gosvm ./cmd/gosvm
 
 ```sh
 # Dry run
-./gosvm -function simpleLoop < internal/examples/hw1/test_functions.go
+./gosvm -function-re simpleLoop < internal/examples/hw1/test_functions.go
 
 # See interpretation
-./gosvm -function simpleLoop -seed 2 -limit 16 -print-smt < internal/examples/hw1/test_functions.go
+./gosvm -function-re simpleLoop -seed 2 -limit 16 -print-smt < internal/examples/hw1/test_functions.go
 
 # See paths only
-./gosvm -function simpleLoop -limit 16 -print-path internal/examples/hw1/test_functions.go
+./gosvm -function-re simpleLoop -limit 16 -print-path internal/examples/hw1/test_functions.go
 ```
 
 ## Learning

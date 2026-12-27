@@ -2,6 +2,8 @@
 
 ## Rules
 
+- See `README.md`, `docs/ai/gopls.md`
+
 - This is a coursework, human should do it. Agent may only solve
   some trivial boilerplate tasks and setup the infrastructure.
 
@@ -15,8 +17,6 @@
   `read_file`, `search_web`, `copy_path`, `create_directory`,
   `delete_path`, `edit_file`, `move_path`, `write_file`,
   `terminal`, `skill`, `spawn_agent`.
-
-- See also `docs/ai/gopls.md`.
 
 - Use `pre-commit run --all-files` command for a verification.
 
