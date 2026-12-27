@@ -12,13 +12,14 @@ type Input struct {
 	Text     string
 	Path     string
 	Function string
+	UTPath   string
 	Limit    int
 	Seed     uint64
 	PrintSSA bool
 	LogConf  LogConfig
 }
 
-func Go(input Input) {
+func Go(input *Input) {
 	pkg := ssa.ParseToSSA(input.Text, input.Path)
 
 	if input.PrintSSA {
@@ -38,19 +39,23 @@ func Go(input Input) {
 	}
 }
 
-func goSSA(pkg ssa.Package, input Input) error {
+func goSSA(pkg ssa.Package, input *Input) error {
 	function, err := pkg.Function(input.Function)
 	if err != nil {
 		return fmt.Errorf("look up function %q: %w", input.Function, err)
 	}
 
-	loop(loopInput{
+	err = loop(loopInput{
 		Function: function,
 		FileSet:  pkg.FileSet,
 		Limit:    input.Limit,
 		Seed:     input.Seed,
 		LogConf:  input.LogConf,
+		UTPath:   input.UTPath,
 	})
+	if err != nil {
+		return fmt.Errorf("run loop: %w", err)
+	}
 
 	return nil
 }

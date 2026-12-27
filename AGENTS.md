@@ -23,3 +23,5 @@
 - Note, that commands are run inside the sandbox.
 
 - Speak ASD-STE100 english, be concise.
+
+- Do not write comments in source files

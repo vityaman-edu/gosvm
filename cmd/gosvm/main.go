@@ -4,8 +4,17 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/vityaman-edu/gosvm/internal/svm"
+)
+
+const (
+	autoUTPath    = "auto"
+	defaultUTPath = "/dev/null"
+	stdinPath     = "/dev/stdin"
+	stderrPath    = "/dev/stderr"
 )
 
 func ParseText(path string) string {
@@ -28,7 +37,21 @@ func FlagPath() string {
 		return flag.Arg(0)
 	}
 
-	return "/dev/stdin"
+	return stdinPath
+}
+
+func ResolveUTPath(utPath, path, function string) string {
+	if utPath != autoUTPath {
+		return utPath
+	}
+
+	if path == stdinPath {
+		return stderrPath
+	}
+
+	name := strings.TrimSuffix(filepath.Base(path), ".go") + "_" + function + "_gosvm_test.go"
+
+	return filepath.Join(filepath.Dir(path), name)
 }
 
 func main() {
@@ -38,6 +61,7 @@ func main() {
 	function := flag.String("function", "", "function name to analyze")
 	limit := flag.Int("limit", defaultLimit, "maximum number of scheduler polls")
 	seed := flag.Uint64("seed", defaultSeed, "random seed")
+	utPath := flag.String("ut-path", defaultUTPath, "path to write the generated test file; 'auto' picks it near input")
 	printSSA := flag.Bool("print-ssa", false, "print SSA to stderr")
 	printSMT := flag.Bool("print-smt", false, "print SMT to stderr")
 	printPath := flag.Bool("print-path", false, "print terminated paths to stderr")
@@ -47,7 +71,7 @@ func main() {
 
 	path := FlagPath()
 
-	svm.Go(svm.Input{
+	svm.Go(&svm.Input{
 		Text:     ParseText(path),
 		Path:     path,
 		Function: *function,
@@ -59,5 +83,6 @@ func main() {
 			PrintPath:            *printPath,
 			PrintInterruptedPath: *printInterruptedPath,
 		},
+		UTPath: ResolveUTPath(*utPath, path, *function),
 	})
 }

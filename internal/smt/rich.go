@@ -10,6 +10,19 @@ func (z *Z3) Bool(b bool) z3.Bool {
 	return z.ctx.FromBool(b)
 }
 
+func (z *Z3) SelfEqual(value z3.Value) z3.Bool {
+	switch value := value.(type) {
+	case z3.Int:
+		return value.Eq(value)
+	case z3.Bool:
+		return value.Eq(value)
+	case z3.Float:
+		return value.IEEEEq(value)
+	default:
+		panic(fmt.Sprintf("unsupported parameter sort %s", value.Sort()))
+	}
+}
+
 //nolint:ireturn // preserve concrete type
 func (z *Z3) Simplify[T z3.Value](x T) T {
 	y, ok := z.ctx.Simplify(x, z.ctx.Config()).(T)
@@ -46,13 +59,14 @@ func (z *Z3) Check(expr z3.Bool) any {
 	}
 
 	c := z.ctx.Config()
+
 	c.SetUint("timeout", uint(timeout))
 	defer c.SetUint("timeout", 0)
 
-	s := z3.NewSolver(z.ctx)
-	s.Assert(expr)
+	solver := z3.NewSolver(z.ctx)
+	solver.Assert(expr)
 
-	sat, err := s.Check()
+	sat, err := solver.Check()
 	if err != nil {
 		return Unknown{}
 	}
@@ -61,7 +75,7 @@ func (z *Z3) Check(expr z3.Bool) any {
 		return Unsat{}
 	}
 
-	m := s.Model()
+	m := solver.Model()
 
 	return Sat{Model: m}
 }

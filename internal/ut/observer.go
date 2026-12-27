@@ -7,8 +7,8 @@ import (
 )
 
 type UTObserver struct {
-	Suite TestSuite
 	Z3    *smt.Z3
+	Suite TestSuite
 }
 
 func (o *UTObserver) OnTermination(termination event.TerminationEvent) {
@@ -27,28 +27,28 @@ func (o *UTObserver) OnTermination(termination event.TerminationEvent) {
 	}
 }
 
-func (o *UTObserver) OnLocalStore(event event.LocalStoreEvent) {
+func (o *UTObserver) OnLocalStore(_ event.LocalStoreEvent) {
 }
 
-func (o *UTObserver) OnSsaBlock(event event.SsaBlockEvent) {
+func (o *UTObserver) OnSsaBlock(_ event.SsaBlockEvent) {
 }
 
-func (o *UTObserver) OnSsaInstr(event event.SsaInstrEvent) {
+func (o *UTObserver) OnSsaInstr(_ event.SsaInstrEvent) {
 }
 
-func (o *UTObserver) OnSAT(sat smt.Sat, state *state.State) {
-	test := TestCase{}
+func (o *UTObserver) OnSAT(sat smt.Sat, st *state.State) {
+	test := TestCase{Args: nil}
 
-	for _, p := range o.Suite.Function.Go.Params {
-		z3v, ok := state.Locals.Get(p)
+	for _, param := range o.Suite.Function.Go.Params {
+		z3v, ok := st.Locals.Get(param)
 		if !ok {
 			continue
 		}
 
 		v := sat.Model.Eval(z3v, true /*completion*/)
 		test.Args = append(test.Args, Argument{
-			Name:  p.Name(),
-			Value: v.String(),
+			Name:  param.Name(),
+			Value: goLiteral(v),
 		})
 	}
 

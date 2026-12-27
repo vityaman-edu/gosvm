@@ -35,5 +35,8 @@ go.work.sum
 # Build
 /gosvm
 
+# Generated unit tests
+*_gosvm_test.go
+
 # AI
 docs/ai/gopls.md
