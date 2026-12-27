@@ -17,7 +17,7 @@ func (interp *Interpreter) interpretJump(state *State, _ *gossa.Jump) []*State {
 }
 
 func (interp *Interpreter) interpretIf(state *State, instr *gossa.If) []*State {
-	condV, err := translateValue(state, instr.Cond)
+	condV, err := interp.translateValue(state, instr.Cond)
 	if err != nil {
 		return interp.unsupported(state)
 	}
@@ -30,11 +30,11 @@ func (interp *Interpreter) interpretIf(state *State, instr *gossa.If) []*State {
 	succs := state.Succs()
 
 	brThen := state.Clone(ReasonThen)
-	brThen.PC = state.Z3.Simplify(brThen.PC.And(cond))
+	brThen.PC = interp.z3.Simplify(brThen.PC.And(cond))
 	brThen.GoTo(succs[0])
 
 	brElse := state.Clone(ReasonElse)
-	brElse.PC = state.Z3.Simplify(brElse.PC.And(cond.Not()))
+	brElse.PC = interp.z3.Simplify(brElse.PC.And(cond.Not()))
 	brElse.GoTo(succs[1])
 
 	nexts := []*State{}
@@ -71,7 +71,7 @@ func (interp *Interpreter) interpretCall(state *State, instr *gossa.Call) []*Sta
 	for index := range args {
 		param, arg := params[index], args[index]
 
-		argV, err := translateValue(state, arg)
+		argV, err := interp.translateValue(state, arg)
 		if err != nil {
 			return interp.unsupported(state)
 		}
@@ -104,7 +104,7 @@ func (interp *Interpreter) interpretReturn(state *State, instr *gossa.Return) []
 	if len(instr.Results) == 1 {
 		ssaV := instr.Results[0]
 
-		smtV, err := translateValue(state, ssaV)
+		smtV, err := interp.translateValue(state, ssaV)
 		if err != nil {
 			return interp.unsupported(state)
 		}

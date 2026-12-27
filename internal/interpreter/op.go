@@ -16,7 +16,7 @@ func (interp *Interpreter) interpretPhi(state *State, instr *gossa.Phi) []*State
 	target := instr
 	source := instr.Edges[edgeIndex]
 
-	value, err := translateValue(state, source)
+	value, err := interp.translateValue(state, source)
 	if err != nil {
 		return interp.unsupported(state)
 	}
@@ -39,7 +39,7 @@ func (interp *Interpreter) interpretUnOp(state *State, instr *gossa.UnOp) []*Sta
 }
 
 func (interp *Interpreter) interpretValue(state *State, instr gossa.Value) []*State {
-	value, err := translateValue(state, instr)
+	value, err := interp.translateValue(state, instr)
 	if err != nil {
 		return interp.unsupported(state)
 	}
@@ -50,7 +50,8 @@ func (interp *Interpreter) interpretValue(state *State, instr gossa.Value) []*St
 }
 
 func (interp *Interpreter) store(state *State, ssaV gossa.Value, z3V z3.Value) {
-	smtV := state.Store(ssaV, z3V)
+	smtV := interp.z3.Simplify(z3V)
+	state.Locals.Set(ssaV, smtV)
 	interp.observer.OnLocalStore(event.LocalStoreEvent{
 		Block:    state.Block(),
 		SsaValue: ssaV,
@@ -58,10 +59,10 @@ func (interp *Interpreter) store(state *State, ssaV gossa.Value, z3V z3.Value) {
 	})
 }
 
-func translateValue(state *State, instr gossa.Value) (z3.Value, error) {
+func (interp *Interpreter) translateValue(state *State, instr gossa.Value) (z3.Value, error) {
 	locals := state.Locals
 
-	value, err := state.Z3.TranslateValue(instr, locals)
+	value, err := interp.z3.TranslateValue(instr, locals)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // smt already provides a source-aware diagnostic.
 	}

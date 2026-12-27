@@ -14,7 +14,6 @@ type State struct {
 	IP     IP
 	Locals Locals
 	PC     z3.Bool // Path Condition
-	Z3     *smt.Z3
 }
 
 func Entrypoint(entry *ssa.BasicBlock, solver *smt.Z3) *State {
@@ -29,7 +28,6 @@ func Entrypoint(entry *ssa.BasicBlock, solver *smt.Z3) *State {
 		},
 		Locals: NewLocals(),
 		PC:     solver.Bool(true),
-		Z3:     solver,
 	}
 }
 
@@ -67,13 +65,5 @@ func (state *State) Clone(reason Reason) *State {
 		IP:     state.IP,
 		Locals: state.Locals.Clone(),
 		PC:     state.PC,
-		Z3:     state.Z3,
 	}
-}
-
-func (state *State) Store(ssaV ssa.Value, z3V z3.Value) z3.Value {
-	z3V = state.Z3.Simplify(z3V)
-	state.Locals[ssaV] = z3V
-
-	return z3V
 }
