@@ -33,7 +33,35 @@ func (z *Z3) IsMaybeSAT(expr z3.Bool) bool {
 
 	s := z3.NewSolver(z.ctx)
 	s.Assert(expr)
+
 	sat, err := s.Check()
 
 	return sat || err != nil
+}
+
+func (z *Z3) Check(expr z3.Bool) any {
+	timeout := z.conf.HeavyCheckTimeout.Milliseconds()
+	if timeout <= 0 {
+		panic("invalid heavy check timeout")
+	}
+
+	c := z.ctx.Config()
+	c.SetUint("timeout", uint(timeout))
+	defer c.SetUint("timeout", 0)
+
+	s := z3.NewSolver(z.ctx)
+	s.Assert(expr)
+
+	sat, err := s.Check()
+	if err != nil {
+		return Unknown{}
+	}
+
+	if !sat {
+		return Unsat{}
+	}
+
+	m := s.Model()
+
+	return Sat{Model: m}
 }

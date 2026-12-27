@@ -10,6 +10,7 @@ import (
 	"github.com/vityaman-edu/gosvm/internal/smt"
 	"github.com/vityaman-edu/gosvm/internal/ssa"
 	"github.com/vityaman-edu/gosvm/internal/state"
+	"github.com/vityaman-edu/gosvm/internal/ut"
 )
 
 type loopInput struct {
@@ -23,15 +24,17 @@ type loopInput struct {
 func loop(input loopInput) {
 	solver := newZ3(&input)
 
+	logging := &LogObserver{f: input.FileSet, conf: input.LogConf}
+	testing := &ut.UTObserver{Suite: ut.TestSuite{
+		Function: input.Function,
+		Cases:    []ut.TestCase{},
+	}, Z3: solver}
+	observer := event.Seq(logging, testing)
+
 	inner := scheduler.NewEisenhower(scheduler.NewRandom[*State](rand.NewPCG(input.Seed, 0)))
 	sched := scheduler.NewLimited(input.Limit, inner)
 
 	sched.Submit(state.Entrypoint(input.Function.Entry(), solver))
-
-	observer := &LogObserver{
-		f:    input.FileSet,
-		conf: input.LogConf,
-	}
 
 	interp := interpreter.New(solver, observer)
 
