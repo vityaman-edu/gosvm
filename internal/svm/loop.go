@@ -21,15 +21,12 @@ type loopInput struct {
 }
 
 func loop(input loopInput) error {
+	z3 := newZ3(&input)
+
 	inner := scheduler.NewEisenhower(scheduler.NewRandom[*State](rand.NewPCG(input.Seed, 0)))
 	sched := scheduler.NewLimited(input.Limit, inner)
 
-	z := smt.NewZ3(smt.Z3Config{
-		LightCheckTimeout: smt.LightCheckTimeoutDefault,
-		HeavyCheckTimeout: smt.HeavyCheckTimeoutDefault,
-	})
-
-	sched.Submit(state.Entrypoint(input.Function.Entry(), z))
+	sched.Submit(state.Entrypoint(input.Function.Entry(), z3))
 
 	observer := &LogObserver{
 		f:    input.FileSet,
@@ -76,4 +73,12 @@ func loop(input loopInput) error {
 	}
 
 	return nil
+}
+
+func newZ3(input *loopInput) *smt.Z3 {
+	return smt.NewZ3(smt.Z3Config{
+		RandomSeed:        uint(input.Seed),
+		LightCheckTimeout: smt.LightCheckTimeoutDefault,
+		HeavyCheckTimeout: smt.HeavyCheckTimeoutDefault,
+	})
 }
