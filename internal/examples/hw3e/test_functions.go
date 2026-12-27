@@ -8,6 +8,14 @@ func g(x int) int {
 	return x * 3
 }
 
+func h(x, y int) int {
+	if false {
+		return f(x, y)
+	}
+
+	return x + y
+}
+
 func main() {
 	f(1, 2)
 }
