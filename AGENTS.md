@@ -33,3 +33,6 @@
 
 - Do not add Go unit tests, check only via stdin/stdout
   or integration tests.
+
+- You can find dependencies (packages) source code in
+  `~/go/pkg/mod`.

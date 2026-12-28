@@ -20,12 +20,72 @@ func New(solver gosmt.Z3, observer Observer) *Interpreter {
 }
 
 func (interp *Interpreter) Interpret(state *State) []*State {
-	var block *gossa.BasicBlock
+	for {
+		var nxt []*State
+
+		for _, f := range []func(*State) []*State{
+			interp.interpretPhi,
+			interp.interpretBody,
+		} {
+			nxt = f(state)
+			if len(nxt) != 1 {
+				return nxt
+			}
+
+			state = nxt[0]
+		}
+	}
+}
+
+func (interp *Interpreter) interpretPhi(state *State) []*State {
+	block := state.Block()
+
+	var lhs []*gossa.Phi
+
+	var rhs []z3.Value
+
+	for {
+		instr, ok := state.IP.Instr().(*gossa.Phi)
+		if !ok {
+			break
+		}
+
+		edgeIndex := state.IP.EdgeIndex()
+		if edgeIndex == -1 {
+			return interp.unsupported(state)
+		}
+
+		interp.observer.OnSsaInstr(event.SsaInstrEvent{Block: block, Instr: instr})
+
+		target := instr
+		source := instr.Edges[edgeIndex]
+
+		value, err := interp.translateValue(state, source)
+		if err != nil {
+			return interp.unsupported(state)
+		}
+
+		lhs = append(lhs, target)
+		rhs = append(rhs, value)
+
+		state.IP.Inc()
+	}
+
+	for i, lhs := range lhs {
+		rhs := rhs[i]
+		interp.store(state, lhs, rhs)
+	}
+
+	return []*State{state}
+}
+
+func (interp *Interpreter) interpretBody(state *State) []*State {
+	block := state.Block()
+	interp.observer.OnSsaBlock(event.SsaBlockEvent{Block: block, PathCondition: state.PC})
 
 	for {
 		if entered := state.Block(); entered != block {
-			block = entered
-			interp.observer.OnSsaBlock(event.SsaBlockEvent{Block: block, PathCondition: state.PC})
+			return []*State{state}
 		}
 
 		instr := state.IP.Instr()
@@ -72,7 +132,7 @@ func (interp *Interpreter) interpretInstr(state *State, instr gossa.Instruction)
 		return interp.interpretPanic(state, instr)
 
 	case *gossa.Phi:
-		return interp.interpretPhi(state, instr)
+		panic("unexpected phi in basic block body")
 	case *gossa.DebugRef:
 		return interp.interpretDebugRef(state, instr)
 	case *gossa.BinOp:

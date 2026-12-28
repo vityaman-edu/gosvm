@@ -7,26 +7,6 @@ import (
 	gossa "golang.org/x/tools/go/ssa"
 )
 
-func (interp *Interpreter) interpretPhi(state *State, instr *gossa.Phi) []*State {
-	edgeIndex := state.IP.EdgeIndex()
-
-	if edgeIndex == -1 {
-		return interp.unsupported(state)
-	}
-
-	target := instr
-	source := instr.Edges[edgeIndex]
-
-	value, err := interp.translateValue(state, source)
-	if err != nil {
-		return interp.unsupported(state)
-	}
-
-	interp.store(state, target, value)
-
-	return interp.next(state)
-}
-
 func (interp *Interpreter) interpretDebugRef(state *State, _ *gossa.DebugRef) []*State {
 	return interp.next(state)
 }

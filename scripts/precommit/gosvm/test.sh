@@ -16,6 +16,10 @@ run() {
     -ut-path auto \
     "$dir/test_functions.go"
 
+  echo "# $dir/test_functions_gosvm_test.go"
+  cat "$dir/test_functions_gosvm_test.go"
+  echo ""
+
   go test -count=1 -coverprofile="$build_directory/coverage.out" "./$dir/"
   go tool cover -func="$build_directory/coverage.out"
 }
