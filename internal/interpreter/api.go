@@ -2,16 +2,16 @@ package interpreter
 
 import (
 	"github.com/vityaman-edu/gosvm/internal/event"
-	"github.com/vityaman-edu/gosvm/internal/smt"
+	"github.com/vityaman-edu/gosvm/internal/gosmt"
 	gossa "golang.org/x/tools/go/ssa"
 )
 
 type Interpreter struct {
 	observer Observer
-	z3       *smt.Z3
+	z3       gosmt.Z3
 }
 
-func New(z3 *smt.Z3, observer Observer) *Interpreter {
+func New(z3 gosmt.Z3, observer Observer) *Interpreter {
 	return &Interpreter{
 		observer: observer,
 		z3:       z3,

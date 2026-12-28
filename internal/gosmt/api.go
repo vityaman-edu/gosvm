@@ -7,73 +7,77 @@ import (
 	gossa "golang.org/x/tools/go/ssa"
 )
 
+type Z3 struct {
+	*smt.Z3
+}
+
 //nolint:cyclop,gocyclo,funlen // Each SSA value type dispatches to its own handler.
-func TranslateValue(solver *smt.Z3, value gossa.Value, symbols Symbols) (z3.Value, error) {
+func (z Z3) TranslateValue(value gossa.Value, symbols Symbols) (z3.Value, error) {
 	switch value := value.(type) {
 	case *gossa.Alloc:
-		return translateAlloc(solver, value, symbols)
+		return z.translateAlloc(value, symbols)
 	case *gossa.BinOp:
-		return translateBinOp(solver, value, symbols)
+		return z.translateBinOp(value, symbols)
 	case *gossa.Builtin:
-		return translateBuiltin(solver, value, symbols)
+		return z.translateBuiltin(value, symbols)
 	case *gossa.Call:
-		return translateCall(solver, value, symbols)
+		return z.translateCall(value, symbols)
 	case *gossa.ChangeInterface:
-		return translateChangeInterface(solver, value, symbols)
+		return z.translateChangeInterface(value, symbols)
 	case *gossa.ChangeType:
-		return translateChangeType(solver, value, symbols)
+		return z.translateChangeType(value, symbols)
 	case *gossa.Const:
-		return translateConst(solver, value, symbols)
+		return z.translateConst(value, symbols)
 	case *gossa.Convert:
-		return translateConvert(solver, value, symbols)
+		return z.translateConvert(value, symbols)
 	case *gossa.Extract:
-		return translateExtract(solver, value, symbols)
+		return z.translateExtract(value, symbols)
 	case *gossa.Field:
-		return translateField(solver, value, symbols)
+		return z.translateField(value, symbols)
 	case *gossa.FieldAddr:
-		return translateFieldAddr(solver, value, symbols)
+		return z.translateFieldAddr(value, symbols)
 	case *gossa.FreeVar:
-		return translateFreeVar(solver, value, symbols)
+		return z.translateFreeVar(value, symbols)
 	case *gossa.Function:
-		return translateFunction(solver, value, symbols)
+		return z.translateFunction(value, symbols)
 	case *gossa.Global:
-		return translateGlobal(solver, value, symbols)
+		return z.translateGlobal(value, symbols)
 	case *gossa.Index:
-		return translateIndex(solver, value, symbols)
+		return z.translateIndex(value, symbols)
 	case *gossa.IndexAddr:
-		return translateIndexAddr(solver, value, symbols)
+		return z.translateIndexAddr(value, symbols)
 	case *gossa.Lookup:
-		return translateLookup(solver, value, symbols)
+		return z.translateLookup(value, symbols)
 	case *gossa.MakeChan:
-		return translateMakeChan(solver, value, symbols)
+		return z.translateMakeChan(value, symbols)
 	case *gossa.MakeClosure:
-		return translateMakeClosure(solver, value, symbols)
+		return z.translateMakeClosure(value, symbols)
 	case *gossa.MakeInterface:
-		return translateMakeInterface(solver, value, symbols)
+		return z.translateMakeInterface(value, symbols)
 	case *gossa.MakeMap:
-		return translateMakeMap(solver, value, symbols)
+		return z.translateMakeMap(value, symbols)
 	case *gossa.MakeSlice:
-		return translateMakeSlice(solver, value, symbols)
+		return z.translateMakeSlice(value, symbols)
 	case *gossa.MultiConvert:
-		return translateMultiConvert(solver, value, symbols)
+		return z.translateMultiConvert(value, symbols)
 	case *gossa.Next:
-		return translateNext(solver, value, symbols)
+		return z.translateNext(value, symbols)
 	case *gossa.Parameter:
-		return translateParameter(solver, value, symbols)
+		return z.translateParameter(value, symbols)
 	case *gossa.Phi:
-		return translatePhi(solver, value, symbols)
+		return z.translatePhi(value, symbols)
 	case *gossa.Range:
-		return translateRange(solver, value, symbols)
+		return z.translateRange(value, symbols)
 	case *gossa.Select:
-		return translateSelect(solver, value, symbols)
+		return z.translateSelect(value, symbols)
 	case *gossa.Slice:
-		return translateSlice(solver, value, symbols)
+		return z.translateSlice(value, symbols)
 	case *gossa.SliceToArrayPointer:
-		return translateSliceToArrayPointer(solver, value, symbols)
+		return z.translateSliceToArrayPointer(value, symbols)
 	case *gossa.TypeAssert:
-		return translateTypeAssert(solver, value, symbols)
+		return z.translateTypeAssert(value, symbols)
 	case *gossa.UnOp:
-		return translateUnOp(solver, value, symbols)
+		return z.translateUnOp(value, symbols)
 	default:
 		return nil, ssa.ErrorVf("unsupported SSA value type %T", value)
 	}

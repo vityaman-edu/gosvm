@@ -6,12 +6,11 @@ import (
 	"go/types"
 
 	"github.com/ebukreev/go-z3/z3"
-	"github.com/vityaman-edu/gosvm/internal/smt"
 	"github.com/vityaman-edu/gosvm/internal/ssa"
 	gossa "golang.org/x/tools/go/ssa"
 )
 
-func translatePhi(_ *smt.Z3, v *gossa.Phi, symbols Symbols) (z3.Value, error) {
+func (Z3) translatePhi(v *gossa.Phi, symbols Symbols) (z3.Value, error) {
 	if cached, ok := symbols.Get(v); ok {
 		return cached, nil
 	}
@@ -19,13 +18,13 @@ func translatePhi(_ *smt.Z3, v *gossa.Phi, symbols Symbols) (z3.Value, error) {
 	return nil, ssa.Errorf("Phi is unresolved", v.Pos())
 }
 
-func translateBinOp(solver *smt.Z3, operation *gossa.BinOp, symbols Symbols) (z3.Value, error) {
-	lhs, err := TranslateValue(solver, operation.X, symbols)
+func (z Z3) translateBinOp(operation *gossa.BinOp, symbols Symbols) (z3.Value, error) {
+	lhs, err := z.TranslateValue(operation.X, symbols)
 	if err != nil {
 		return nil, err
 	}
 
-	rhs, err := TranslateValue(solver, operation.Y, symbols)
+	rhs, err := z.TranslateValue(operation.Y, symbols)
 	if err != nil {
 		return nil, err
 	}
@@ -36,7 +35,7 @@ func translateBinOp(solver *smt.Z3, operation *gossa.BinOp, symbols Symbols) (z3
 
 	switch operation.Op {
 	case token.ADD, token.SUB, token.MUL, token.QUO, token.REM:
-		return applyIntBinOp(solver, operation, lhs, rhs)
+		return z.applyIntBinOp(operation, lhs, rhs)
 	case token.EQL, token.NEQ, token.LSS, token.LEQ, token.GTR, token.GEQ:
 		return applyComparison(operation, lhs, rhs)
 	case token.AND, token.OR, token.XOR, token.SHL, token.SHR:
@@ -108,7 +107,7 @@ func checkedIntOperands(operation *gossa.BinOp, lhs, rhs z3.Value) (intOperands,
 	return intOperands{lhs: intLHS, rhs: intRHS}, nil
 }
 
-func applyIntBinOp(solver *smt.Z3, operation *gossa.BinOp, lhs, rhs z3.Value) (z3.Value, error) {
+func (z Z3) applyIntBinOp(operation *gossa.BinOp, lhs, rhs z3.Value) (z3.Value, error) {
 	operands, err := checkedIntOperands(operation, lhs, rhs)
 	if err != nil {
 		return z3.Int{}, err
@@ -125,7 +124,7 @@ func applyIntBinOp(solver *smt.Z3, operation *gossa.BinOp, lhs, rhs z3.Value) (z
 		return operands.lhs.Mul(operands.rhs), nil
 
 	case token.QUO, token.REM: // https://go.dev/ref/spec#Integer_operators
-		zero, ok := solver.Ctx.FromInt(0, solver.Ctx.IntSort()).(z3.Int)
+		zero, ok := z.Ctx.FromInt(0, z.Ctx.IntSort()).(z3.Int)
 		if !ok {
 			return nil, ssa.ErrorVf("expected integer zero", operation)
 		}
@@ -259,7 +258,7 @@ func applyBoolBinOp(operation *gossa.BinOp, lhs, rhs z3.Value) (z3.Bool, error) 
 	}
 }
 
-func translateConst(solver *smt.Z3, literal *gossa.Const, _ Symbols) (z3.Value, error) {
+func (z Z3) translateConst(literal *gossa.Const, _ Symbols) (z3.Value, error) {
 	switch literal.Value.Kind() {
 	case constant.Unknown:
 		return nil, ssa.ErrorVf("unknown constant kind", literal)
@@ -267,10 +266,10 @@ func translateConst(solver *smt.Z3, literal *gossa.Const, _ Symbols) (z3.Value, 
 	case constant.Bool:
 		x := constant.BoolVal(literal.Value)
 
-		return solver.Bool(x), nil
+		return z.Bool(x), nil
 
 	case constant.String:
-		return solver.Bool(false), nil // dummy
+		return z.Bool(false), nil // dummy
 
 	case constant.Int:
 		x, ok := constant.Int64Val(literal.Value)
@@ -278,10 +277,10 @@ func translateConst(solver *smt.Z3, literal *gossa.Const, _ Symbols) (z3.Value, 
 			return nil, ssa.ErrorVf("Too large Int constant", literal)
 		}
 
-		return solver.Ctx.FromInt(x, solver.Ctx.IntSort()), nil
+		return z.Ctx.FromInt(x, z.Ctx.IntSort()), nil
 
 	case constant.Float:
-		return translateConstFloat(solver, literal)
+		return z.translateConstFloat(literal)
 
 	case constant.Complex:
 		return nil, ssa.ErrorVf("Complex constant is not supported", literal)
@@ -291,17 +290,17 @@ func translateConst(solver *smt.Z3, literal *gossa.Const, _ Symbols) (z3.Value, 
 	}
 }
 
-func translateConstFloat(solver *smt.Z3, literal *gossa.Const) (z3.Value, error) {
+func (z Z3) translateConstFloat(literal *gossa.Const) (z3.Value, error) {
 	switch literal.Type().Underlying() {
 	case types.Typ[types.Float32]:
 		x, _ := constant.Float32Val(literal.Value)
 
-		return solver.Ctx.FromFloat32(x, solver.Ctx.FloatSort(8, 24)), nil //nolint:mnd // IEEE 754 binary32.
+		return z.Ctx.FromFloat32(x, z.Ctx.FloatSort(8, 24)), nil //nolint:mnd // IEEE 754 binary32.
 
 	case types.Typ[types.Float64]:
 		x, _ := constant.Float64Val(literal.Value)
 
-		return solver.Ctx.FromFloat64(x, solver.Ctx.FloatSort(11, 53)), nil //nolint:mnd // IEEE 754 binary64.
+		return z.Ctx.FromFloat64(x, z.Ctx.FloatSort(11, 53)), nil //nolint:mnd // IEEE 754 binary64.
 
 	default:
 		return nil, ssa.ErrorVf("unsupported float constant type %s", literal, literal.Type())
@@ -309,8 +308,8 @@ func translateConstFloat(solver *smt.Z3, literal *gossa.Const) (z3.Value, error)
 }
 
 //nolint:cyclop // Each unary operator validates its operand.
-func translateUnOp(solver *smt.Z3, operation *gossa.UnOp, symbols Symbols) (z3.Value, error) {
-	operand, err := TranslateValue(solver, operation.X, symbols)
+func (z Z3) translateUnOp(operation *gossa.UnOp, symbols Symbols) (z3.Value, error) {
+	operand, err := z.TranslateValue(operation.X, symbols)
 	if err != nil {
 		return nil, err
 	}

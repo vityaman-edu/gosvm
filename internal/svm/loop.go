@@ -23,13 +23,13 @@ type loopInput struct {
 }
 
 func loop(input loopInput) ut.TestSuite {
-	solver := newZ3(&input)
+	solver := gosmt.Z3{Z3: newZ3(&input)}
 
 	logging := &LogObserver{f: input.FileSet, conf: input.LogConf}
 	testing := &ut.UTObserver{Suite: ut.TestSuite{
 		Function: input.Function,
 		Cases:    []ut.TestCase{},
-	}, Z3: solver}
+	}, Z3: solver.Z3}
 	observer := event.Seq(logging, testing)
 
 	inner := scheduler.NewEisenhower(scheduler.NewRandom[*State](rand.NewPCG(input.Seed, 0)))
@@ -67,11 +67,11 @@ func loop(input loopInput) ut.TestSuite {
 	return testing.Suite
 }
 
-func entrypoint(function ssa.Function, solver *smt.Z3) *State {
-	entry := state.Entrypoint(function.Entry(), solver)
+func entrypoint(function ssa.Function, solver gosmt.Z3) *State {
+	entry := state.Entrypoint(function.Entry(), solver.Z3)
 
 	for _, param := range function.Go.Params {
-		value, err := gosmt.TranslateValue(solver, param, entry.Locals)
+		value, err := solver.TranslateValue(param, entry.Locals)
 		if err != nil {
 			panic(err)
 		}

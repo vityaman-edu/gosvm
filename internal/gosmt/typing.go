@@ -6,28 +6,27 @@ import (
 	"strconv"
 
 	"github.com/ebukreev/go-z3/z3"
-	"github.com/vityaman-edu/gosvm/internal/smt"
 	"github.com/vityaman-edu/gosvm/internal/ssa"
 	gossa "golang.org/x/tools/go/ssa"
 )
 
-func translateChangeInterface(_ *smt.Z3, v *gossa.ChangeInterface, _ Symbols) (z3.Value, error) {
+func (Z3) translateChangeInterface(v *gossa.ChangeInterface, _ Symbols) (z3.Value, error) {
 	return nil, ssa.ErrorVf("ChangeInterface is not supported", v)
 }
 
-func translateChangeType(_ *smt.Z3, v *gossa.ChangeType, _ Symbols) (z3.Value, error) {
+func (Z3) translateChangeType(v *gossa.ChangeType, _ Symbols) (z3.Value, error) {
 	return nil, ssa.ErrorVf("ChangeType is not supported", v)
 }
 
-func translateConvert(_ *smt.Z3, v *gossa.Convert, _ Symbols) (z3.Value, error) {
+func (Z3) translateConvert(v *gossa.Convert, _ Symbols) (z3.Value, error) {
 	return nil, ssa.ErrorVf("Convert is not supported", v)
 }
 
-func translateMultiConvert(_ *smt.Z3, v *gossa.MultiConvert, _ Symbols) (z3.Value, error) {
+func (Z3) translateMultiConvert(v *gossa.MultiConvert, _ Symbols) (z3.Value, error) {
 	return nil, ssa.ErrorVf("MultiConvert is not supported", v)
 }
 
-func translateTypeAssert(_ *smt.Z3, v *gossa.TypeAssert, _ Symbols) (z3.Value, error) {
+func (Z3) translateTypeAssert(v *gossa.TypeAssert, _ Symbols) (z3.Value, error) {
 	return nil, ssa.Errorf("TypeAssert is not supported", v.Pos())
 }
 
