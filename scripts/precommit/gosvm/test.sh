@@ -82,3 +82,7 @@ run internal/examples/hw3e << 'EOF'
   g
   h
 EOF
+
+run internal/examples/regression << 'EOF'
+  testPhi
+EOF
