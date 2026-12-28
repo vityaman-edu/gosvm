@@ -25,6 +25,11 @@ func (o *SeqObserver) OnLocalStore(event LocalStoreEvent) {
 	o.RHS.OnLocalStore(event)
 }
 
+func (o *SeqObserver) OnMemoryStore(event MemoryStoreEvent) {
+	o.LHS.OnMemoryStore(event)
+	o.RHS.OnMemoryStore(event)
+}
+
 func Seq(lhs, rhs Observer) *SeqObserver {
 	return &SeqObserver{LHS: lhs, RHS: rhs}
 }

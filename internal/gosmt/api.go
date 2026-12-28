@@ -82,3 +82,11 @@ func (z Z3) TranslateValue(value gossa.Value, symbols Symbols) (z3.Value, error)
 		return nil, ssa.ErrorVf("unsupported SSA value type %T", value)
 	}
 }
+
+func (Z3) translateResolved(v gossa.Value, symbols Symbols) (z3.Value, error) {
+	if resolved, ok := symbols.Get(v); ok {
+		return resolved, nil
+	}
+
+	return nil, ssa.Errorf("Value is unresolved", v.Pos())
+}

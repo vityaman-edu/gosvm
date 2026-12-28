@@ -6,8 +6,8 @@ import (
 	gossa "golang.org/x/tools/go/ssa"
 )
 
-func (Z3) translateAlloc(v *gossa.Alloc, _ Symbols) (z3.Value, error) {
-	return nil, ssa.ErrorVf("Alloc is not supported", v)
+func (z Z3) translateAlloc(v *gossa.Alloc, symbols Symbols) (z3.Value, error) {
+	return z.translateResolved(v, symbols)
 }
 
 func (Z3) translateExtract(v *gossa.Extract, _ Symbols) (z3.Value, error) {

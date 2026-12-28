@@ -5,4 +5,5 @@ type Observer interface {
 	OnSsaBlock(event SsaBlockEvent)
 	OnSsaInstr(event SsaInstrEvent)
 	OnLocalStore(event LocalStoreEvent)
+	OnMemoryStore(event MemoryStoreEvent)
 }

@@ -20,3 +20,9 @@ type LocalStoreEvent struct {
 	SsaValue gossa.Value
 	SmtValue z3.Value
 }
+
+type MemoryStoreEvent struct {
+	Block    *gossa.BasicBlock
+	SmtAddr  z3.Value
+	SmtValue z3.Value
+}

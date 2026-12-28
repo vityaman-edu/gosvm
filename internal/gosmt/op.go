@@ -10,12 +10,8 @@ import (
 	gossa "golang.org/x/tools/go/ssa"
 )
 
-func (Z3) translatePhi(v *gossa.Phi, symbols Symbols) (z3.Value, error) {
-	if cached, ok := symbols.Get(v); ok {
-		return cached, nil
-	}
-
-	return nil, ssa.Errorf("Phi is unresolved", v.Pos())
+func (z Z3) translatePhi(v *gossa.Phi, symbols Symbols) (z3.Value, error) {
+	return z.translateResolved(v, symbols)
 }
 
 func (z Z3) translateConst(literal *gossa.Const, _ Symbols) (z3.Value, error) {

@@ -1,9 +1,60 @@
 package interpreter
 
-import gossa "golang.org/x/tools/go/ssa"
+import (
+	"go/types"
 
-func (interp *Interpreter) interpretAlloc(state *State, _ *gossa.Alloc) []*State {
-	return interp.unsupported(state)
+	"github.com/vityaman-edu/gosvm/internal/event"
+	gossa "golang.org/x/tools/go/ssa"
+)
+
+func (interp *Interpreter) interpretAlloc(state *State, instr *gossa.Alloc) []*State {
+	typ, ok := instr.Type().Underlying().(*types.Pointer)
+	if !ok {
+		return interp.unsupported(state)
+	}
+
+	addr, err := state.Memory.Allocate(typ.Elem())
+	if err != nil {
+		return interp.unsupported(state)
+	}
+
+	interp.store(state, instr, addr)
+
+	return interp.next(state)
+}
+
+func (interp *Interpreter) interpretLoad(state *State, instr *gossa.UnOp) []*State {
+	addr, err := interp.translateValue(state, instr.X)
+	if err != nil {
+		return interp.unsupported(state)
+	}
+
+	val := state.Memory.Load(addr)
+
+	interp.store(state, instr, val)
+
+	return interp.next(state)
+}
+
+func (interp *Interpreter) interpretStore(state *State, instr *gossa.Store) []*State {
+	addr, err := interp.translateValue(state, instr.Addr)
+	if err != nil {
+		return interp.unsupported(state)
+	}
+
+	val, err := interp.translateValue(state, instr.Val)
+	if err != nil {
+		return interp.unsupported(state)
+	}
+
+	state.Memory.Store(addr, val)
+	interp.observer.OnMemoryStore(event.MemoryStoreEvent{
+		Block:    state.Block(),
+		SmtAddr:  addr,
+		SmtValue: val,
+	})
+
+	return interp.next(state)
 }
 
 func (interp *Interpreter) interpretExtract(state *State, _ *gossa.Extract) []*State {
@@ -54,9 +105,5 @@ func (interp *Interpreter) interpretSliceToArrayPointer(
 	state *State,
 	_ *gossa.SliceToArrayPointer,
 ) []*State {
-	return interp.unsupported(state)
-}
-
-func (interp *Interpreter) interpretStore(state *State, _ *gossa.Store) []*State {
 	return interp.unsupported(state)
 }

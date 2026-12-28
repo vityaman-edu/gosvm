@@ -8,12 +8,8 @@ import (
 	gossa "golang.org/x/tools/go/ssa"
 )
 
-func (Z3) translateCall(v *gossa.Call, symbols Symbols) (z3.Value, error) {
-	if cached, ok := symbols.Get(v); ok {
-		return cached, nil
-	}
-
-	return nil, ssa.Errorf("Call is unresolved", v.Pos())
+func (z Z3) translateCall(v *gossa.Call, symbols Symbols) (z3.Value, error) {
+	return z.translateResolved(v, symbols)
 }
 
 func (Z3) translateBuiltin(v *gossa.Builtin, _ Symbols) (z3.Value, error) {

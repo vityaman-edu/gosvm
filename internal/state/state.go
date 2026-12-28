@@ -2,6 +2,7 @@ package state
 
 import (
 	"github.com/ebukreev/go-z3/z3"
+	"github.com/vityaman-edu/gosvm/internal/memory"
 	"github.com/vityaman-edu/gosvm/internal/smt"
 	"golang.org/x/tools/go/ssa"
 )
@@ -13,6 +14,7 @@ type State struct {
 	Reason Reason
 	IP     IP
 	Locals Locals
+	Memory *Memory
 	PC     z3.Bool // Path Condition
 }
 
@@ -27,6 +29,7 @@ func Entrypoint(entry *ssa.BasicBlock, solver *smt.Z3) *State {
 			instrIndex: 0,
 		},
 		Locals: NewLocals(),
+		Memory: memory.New(solver),
 		PC:     solver.Bool(true),
 	}
 }
@@ -57,6 +60,10 @@ func (state *State) Succs() []*ssa.BasicBlock {
 	return state.IP.this.Succs
 }
 
+func (state *State) Condition() z3.Bool {
+	return state.PC.And(state.Memory.Condition())
+}
+
 func (state *State) Clone(reason Reason) *State {
 	return &State{
 		Parent: state,
@@ -64,6 +71,7 @@ func (state *State) Clone(reason Reason) *State {
 		Reason: reason,
 		IP:     state.IP,
 		Locals: state.Locals.Clone(),
+		Memory: state.Memory.Clone(),
 		PC:     state.PC,
 	}
 }

@@ -86,6 +86,14 @@ func (o *LogObserver) OnSsaInstr(instr event.SsaInstrEvent) {
 }
 
 func (o *LogObserver) OnLocalStore(store event.LocalStoreEvent) {
+	o.onStore(store.Block, ssa.Value{Go: store.SsaValue}, smt.Value{Z3: store.SmtValue})
+}
+
+func (o *LogObserver) OnMemoryStore(store event.MemoryStoreEvent) {
+	o.onStore(store.Block, smt.Value{Z3: store.SmtAddr}, smt.Value{Z3: store.SmtValue})
+}
+
+func (o *LogObserver) onStore(block *gossa.BasicBlock, target, source fancy.ChromaWriter) {
 	if !o.conf.PrintSMT {
 		return
 	}
@@ -94,11 +102,11 @@ func (o *LogObserver) OnLocalStore(store event.LocalStoreEvent) {
 
 	message.WriteString(smtLogPrefix)
 	message.WriteByte(' ')
-	writeLogChroma(&message, ssa.Value{Go: store.SsaValue})
+	writeLogChroma(&message, target)
 	message.WriteString(" <- ")
-	writeLogChroma(&message, smt.Value{Z3: store.SmtValue})
+	writeLogChroma(&message, source)
 
-	logBlock(store.Block, message.String())
+	logBlock(block, message.String())
 }
 
 func toString(k event.TerminationKind) string {

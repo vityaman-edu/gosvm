@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"github.com/ebukreev/go-z3/z3"
 	"github.com/vityaman-edu/gosvm/internal/event"
 	"github.com/vityaman-edu/gosvm/internal/gosmt"
 	gossa "golang.org/x/tools/go/ssa"
@@ -143,4 +144,14 @@ func (interp *Interpreter) interpretInstr(state *State, instr gossa.Instruction)
 	default:
 		return interp.unsupported(state)
 	}
+}
+
+func (interp *Interpreter) store(state *State, ssaV gossa.Value, z3V z3.Value) {
+	smtV := interp.z3.Simplify(z3V)
+	state.Locals.Set(ssaV, smtV)
+	interp.observer.OnLocalStore(event.LocalStoreEvent{
+		Block:    state.Block(),
+		SsaValue: ssaV,
+		SmtValue: smtV,
+	})
 }

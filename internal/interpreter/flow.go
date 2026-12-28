@@ -40,7 +40,7 @@ func (interp *Interpreter) interpretIf(state *State, instr *gossa.If) []*State {
 	nexts := []*State{}
 
 	for _, branch := range []*State{brThen, brElse} {
-		if interp.z3.IsMaybeSAT(branch.PC) {
+		if interp.z3.IsMaybeSAT(branch.Condition()) {
 			nexts = append(nexts, branch)
 		} else {
 			interp.observer.OnTermination(event.TerminationEvent{State: branch, Kind: event.TerminationUnsat})

@@ -1,8 +1,9 @@
 package interpreter
 
 import (
+	"go/token"
+
 	"github.com/ebukreev/go-z3/z3"
-	"github.com/vityaman-edu/gosvm/internal/event"
 	gossa "golang.org/x/tools/go/ssa"
 )
 
@@ -35,6 +36,10 @@ func (interp *Interpreter) interpretBinOp(state *State, instr *gossa.BinOp) []*S
 }
 
 func (interp *Interpreter) interpretUnOp(state *State, instr *gossa.UnOp) []*State {
+	if instr.Op == token.MUL { // dereference
+		return interp.interpretLoad(state, instr)
+	}
+
 	return interp.interpretValue(state, instr)
 }
 
@@ -47,16 +52,6 @@ func (interp *Interpreter) interpretValue(state *State, instr gossa.Value) []*St
 	interp.store(state, instr, value)
 
 	return interp.next(state)
-}
-
-func (interp *Interpreter) store(state *State, ssaV gossa.Value, z3V z3.Value) {
-	smtV := interp.z3.Simplify(z3V)
-	state.Locals.Set(ssaV, smtV)
-	interp.observer.OnLocalStore(event.LocalStoreEvent{
-		Block:    state.Block(),
-		SsaValue: ssaV,
-		SmtValue: smtV,
-	})
 }
 
 func (interp *Interpreter) translateValue(state *State, instr gossa.Value) (z3.Value, error) {

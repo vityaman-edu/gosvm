@@ -1,0 +1,16 @@
+[
+  {
+    "label": "Run GoSVM",
+    "adapter": "Delve",
+    "request": "launch",
+    "mode": "debug",
+    "program": "./cmd/gosvm",
+    "args": [
+      "-function-re",
+      "debug",
+      "-print-ssa",
+      "-print-path",
+      "internal/examples/debug/test_functions.go",
+    ],
+  },
+]

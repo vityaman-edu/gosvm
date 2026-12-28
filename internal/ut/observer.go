@@ -24,7 +24,7 @@ func (o *UTObserver) OnTermination(term event.TerminationEvent) {
 		return
 	}
 
-	switch s := o.Z3.Check(term.State.PC).(type) {
+	switch s := o.Z3.Check(term.State.Condition()).(type) {
 	case smt.Unsat:
 		// do nothing
 
@@ -40,6 +40,9 @@ func (o *UTObserver) OnTermination(term event.TerminationEvent) {
 }
 
 func (o *UTObserver) OnLocalStore(_ event.LocalStoreEvent) {
+}
+
+func (o *UTObserver) OnMemoryStore(_ event.MemoryStoreEvent) {
 }
 
 func (o *UTObserver) OnSsaBlock(_ event.SsaBlockEvent) {
