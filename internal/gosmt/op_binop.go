@@ -1,0 +1,254 @@
+package gosmt
+
+import (
+	"go/token"
+
+	"github.com/ebukreev/go-z3/z3"
+	"github.com/vityaman-edu/gosvm/internal/ssa"
+	gossa "golang.org/x/tools/go/ssa"
+)
+
+func (z Z3) translateBinOp(binop *gossa.BinOp, symbols Symbols) (z3.Value, error) {
+	lhs, err := z.TranslateValue(binop.X, symbols)
+	if err != nil {
+		return nil, err
+	}
+
+	rhs, err := z.TranslateValue(binop.Y, symbols)
+	if err != nil {
+		return nil, err
+	}
+
+	switch binop.Op {
+	case token.ADD, token.SUB, token.MUL, token.QUO, token.REM:
+		return z.translateBinOpArith(binop, lhs, rhs)
+	case token.EQL, token.NEQ, token.LSS, token.LEQ, token.GTR, token.GEQ:
+		return z.translateBinOpCmp(binop, lhs, rhs)
+	case token.AND, token.OR, token.XOR, token.SHL, token.SHR:
+		return z.translateBinOpLogic(binop, lhs, rhs)
+	case token.AND_NOT:
+		return nil, ssa.ErrorVf("BinOp %s is not supported", binop, binop.Op)
+	default:
+		return nil, ssa.ErrorVf("unknown BinOp %s", binop, binop.Op)
+	}
+}
+
+func (z Z3) translateBinOpArith(binop *gossa.BinOp, lhs, rhs z3.Value) (z3.Value, error) {
+	switch lhs := lhs.(type) {
+	case z3.Int:
+		return dispatchBinOp(binop, lhs, rhs, z.translateBinOpArithInt)
+	case z3.Float:
+		return dispatchBinOp(binop, lhs, rhs, z.translateBinOpArithFloat)
+	case z3.Bool:
+		return dispatchBinOp(binop, lhs, rhs, z.translateBinOpArithBool)
+	default:
+		return nil, ssa.ErrorVf("BinOp %s has unsupported operand type %T", binop, binop.Op, lhs)
+	}
+}
+
+func (z Z3) translateBinOpCmp(binop *gossa.BinOp, lhs, rhs z3.Value) (z3.Value, error) {
+	switch lhs := lhs.(type) {
+	case z3.Int:
+		return dispatchBinOp(binop, lhs, rhs, z.translateBinOpCmpInt)
+	case z3.Float:
+		return dispatchBinOp(binop, lhs, rhs, z.translateBinOpCmpFloat)
+	case z3.Bool:
+		return dispatchBinOp(binop, lhs, rhs, z.translateBinOpCmpBool)
+	default:
+		return nil, ssa.ErrorVf("BinOp %s has unsupported operand type %T", binop, binop.Op, lhs)
+	}
+}
+
+func (z Z3) translateBinOpLogic(binop *gossa.BinOp, lhs, rhs z3.Value) (z3.Value, error) {
+	switch lhs := lhs.(type) {
+	case z3.Int:
+		return dispatchBinOp(binop, lhs, rhs, z.translateBinOpLogicInt)
+	case z3.Float:
+		return dispatchBinOp(binop, lhs, rhs, z.translateBinOpLogicFloat)
+	case z3.Bool:
+		return dispatchBinOp(binop, lhs, rhs, z.translateBinOpLogicBool)
+	default:
+		return nil, ssa.ErrorVf("BinOp %s has unsupported operand type %T", binop, binop.Op, lhs)
+	}
+}
+
+func dispatchBinOp[T z3.Value](
+	binop *gossa.BinOp,
+	lhs T,
+	rhs z3.Value,
+	translate func(*gossa.BinOp, T, T) (z3.Value, error),
+) (z3.Value, error) {
+	r, ok := rhs.(T)
+	if !ok {
+		return nil, ssa.ErrorVf("BinOp %s expects %T operands, got %T", binop, binop.Op, lhs, rhs)
+	}
+
+	return translate(binop, lhs, r)
+}
+
+func (z Z3) translateBinOpArithInt(binop *gossa.BinOp, lhs, rhs z3.Int) (z3.Value, error) {
+	switch binop.Op {
+	case token.ADD:
+		return lhs.Add(rhs), nil
+	case token.SUB:
+		return lhs.Sub(rhs), nil
+	case token.MUL:
+		return lhs.Mul(rhs), nil
+	case token.QUO, token.REM: // https://go.dev/ref/spec#Integer_operators
+		zero, ok := z.Ctx.FromInt(0, z.Ctx.IntSort()).(z3.Int)
+		if !ok {
+			return nil, ssa.ErrorVf("expected integer zero", binop)
+		}
+
+		opd := z3.Int.Div
+		if binop.Op == token.REM {
+			opd = z3.Int.Mod
+		}
+
+		return lhs.LT(zero).IfThenElse(opd(lhs.Neg(), rhs).Neg(), opd(lhs, rhs)), nil
+	default:
+		return nil, ssa.ErrorVf("unknown Int arithmetic BinOp %s", binop, binop.Op)
+	}
+}
+
+func (z Z3) translateBinOpArithFloat(binop *gossa.BinOp, lhs, rhs z3.Float) (z3.Value, error) {
+	switch binop.Op {
+	case token.ADD:
+		return lhs.Add(rhs), nil
+	case token.SUB:
+		return lhs.Sub(rhs), nil
+	case token.MUL:
+		return lhs.Mul(rhs), nil
+	case token.QUO:
+		return lhs.Div(rhs), nil
+	case token.REM:
+		return nil, ssa.ErrorVf("BinOp %s is not supported for float operands", binop, binop.Op)
+	default:
+		return nil, ssa.ErrorVf("unknown Float arithmetic BinOp %s", binop, binop.Op)
+	}
+}
+
+func (Z3) translateBinOpArithBool(binop *gossa.BinOp, _, _ z3.Bool) (z3.Value, error) {
+	return nil, ssa.ErrorVf("BinOp %s is not supported for boolean operands", binop, binop.Op)
+}
+
+func (Z3) translateBinOpCmpInt(binop *gossa.BinOp, lhs, rhs z3.Int) (z3.Value, error) {
+	switch binop.Op {
+	case token.EQL:
+		return lhs.Eq(rhs), nil
+	case token.NEQ:
+		return lhs.NE(rhs), nil
+	case token.LSS:
+		return lhs.LT(rhs), nil
+	case token.LEQ:
+		return lhs.LE(rhs), nil
+	case token.GTR:
+		return lhs.GT(rhs), nil
+	case token.GEQ:
+		return lhs.GE(rhs), nil
+	default:
+		return nil, ssa.ErrorVf("unknown Int comparison BinOp %s", binop, binop.Op)
+	}
+}
+
+func (Z3) translateBinOpCmpFloat(binop *gossa.BinOp, lhs, rhs z3.Float) (z3.Value, error) {
+	switch binop.Op {
+	case token.EQL:
+		return lhs.IEEEEq(rhs), nil
+	case token.NEQ:
+		return lhs.IEEEEq(rhs).Not(), nil
+	case token.LSS:
+		return lhs.LT(rhs), nil
+	case token.LEQ:
+		return lhs.LE(rhs), nil
+	case token.GTR:
+		return lhs.GT(rhs), nil
+	case token.GEQ:
+		return lhs.GE(rhs), nil
+	default:
+		return nil, ssa.ErrorVf("unknown Float comparison BinOp %s", binop, binop.Op)
+	}
+}
+
+func (Z3) translateBinOpCmpBool(binop *gossa.BinOp, lhs, rhs z3.Bool) (z3.Value, error) {
+	switch binop.Op {
+	case token.EQL:
+		return lhs.Eq(rhs), nil
+	case token.NEQ:
+		return lhs.NE(rhs), nil
+	case token.LSS, token.LEQ, token.GTR, token.GEQ:
+		return nil, ssa.ErrorVf("BinOp %s is not supported for boolean operands", binop, binop.Op)
+	default:
+		return nil, ssa.ErrorVf("unknown Bool comparison BinOp %s", binop, binop.Op)
+	}
+}
+
+func (Z3) translateBinOpLogicInt(binop *gossa.BinOp, lhs, rhs z3.Int) (z3.Value, error) {
+	pos := binop.Pos()
+
+	lhsBV, err := toBV(lhs, binop.X.Type(), pos)
+	if err != nil {
+		return nil, err
+	}
+
+	rhsBV, err := toBV(rhs, binop.Y.Type(), pos)
+	if err != nil {
+		return nil, err
+	}
+
+	switch binop.Op {
+	case token.AND:
+		return fromBV(lhsBV.And(rhsBV), binop.Type(), pos)
+	case token.OR:
+		return fromBV(lhsBV.Or(rhsBV), binop.Type(), pos)
+	case token.XOR:
+		return fromBV(lhsBV.Xor(rhsBV), binop.Type(), pos)
+	case token.SHL, token.SHR:
+		return shiftBV(binop, lhsBV, rhsBV)
+	default:
+		return nil, ssa.ErrorVf("unknown Int bitwise BinOp %s", binop, binop.Op)
+	}
+}
+
+func (Z3) translateBinOpLogicFloat(binop *gossa.BinOp, _, _ z3.Float) (z3.Value, error) {
+	return nil, ssa.ErrorVf("BinOp %s is not supported for float operands", binop, binop.Op)
+}
+
+func (Z3) translateBinOpLogicBool(binop *gossa.BinOp, lhs, rhs z3.Bool) (z3.Value, error) {
+	switch binop.Op {
+	case token.AND:
+		return lhs.And(rhs), nil
+	case token.OR:
+		return lhs.Or(rhs), nil
+	case token.XOR, token.SHL, token.SHR:
+		return nil, ssa.ErrorVf("BinOp %s is not supported for boolean operands", binop, binop.Op)
+	default:
+		return nil, ssa.ErrorVf("unknown Bool logic BinOp %s", binop, binop.Op)
+	}
+}
+
+func shiftBV(binop *gossa.BinOp, value, count z3.BV) (z3.Value, error) {
+	if valueW, countW := width(binop.X.Type()), width(binop.Y.Type()); countW != valueW {
+		return nil, ssa.ErrorVf(
+			"shift %s requires equal widths, got value width %d and count width %d",
+			binop, binop.Op, valueW, countW)
+	}
+
+	switch binop.Op {
+	case token.SHL:
+		value = value.Lsh(count)
+	case token.SHR:
+		switch sign(binop.X.Type()) {
+		case -1:
+			value = value.SRsh(count)
+		case +1:
+			value = value.URsh(count)
+		default:
+			return nil, ssa.ErrorVf("unexpected lhs sign on %s", binop, binop.Op)
+		}
+	default:
+		return nil, ssa.ErrorVf("unexpected shift op %s", binop, binop.Op)
+	}
+
+	return fromBV(value, binop.Type(), binop.Pos())
+}

@@ -18,7 +18,12 @@
   `delete_path`, `edit_file`, `move_path`, `write_file`,
   `terminal`, `skill`, `spawn_agent`.
 
-- Use `pre-commit run --all-files` command for a verification.
+- Prefer `mcp:gopls` tools over shell commands such as
+  `go_workspace`, `go_vulncheck`, `go_search`, `go_file_context`,
+  `go_package_api`, `go_symbol_references`, `go_rename_symbol`,
+  `go_diagnostics`.
+
+- Use `pre-commit run` command for a verification.
 
 - Note, that commands are run inside the sandbox.
 
