@@ -3,6 +3,7 @@ package interpreter
 import (
 	"github.com/ebukreev/go-z3/z3"
 	"github.com/vityaman-edu/gosvm/internal/event"
+	"github.com/vityaman-edu/gosvm/internal/gosmt"
 	gossa "golang.org/x/tools/go/ssa"
 )
 
@@ -62,7 +63,7 @@ func (interp *Interpreter) store(state *State, ssaV gossa.Value, z3V z3.Value) {
 func (interp *Interpreter) translateValue(state *State, instr gossa.Value) (z3.Value, error) {
 	locals := state.Locals
 
-	value, err := interp.z3.TranslateValue(instr, locals)
+	value, err := gosmt.TranslateValue(interp.z3, instr, locals)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // smt already provides a source-aware diagnostic.
 	}

@@ -7,7 +7,7 @@ import (
 )
 
 func (z *Z3) Bool(b bool) z3.Bool {
-	return z.ctx.FromBool(b)
+	return z.Ctx.FromBool(b)
 }
 
 func (z *Z3) SelfEqual(value z3.Value) z3.Bool {
@@ -25,7 +25,7 @@ func (z *Z3) SelfEqual(value z3.Value) z3.Bool {
 
 //nolint:ireturn // preserve concrete type
 func (z *Z3) Simplify[T z3.Value](x T) T {
-	y, ok := z.ctx.Simplify(x, z.ctx.Config()).(T)
+	y, ok := z.Ctx.Simplify(x, z.Ctx.Config()).(T)
 	if !ok {
 		panic(fmt.Sprintf("simplification changed a type %s", x.Sort()))
 	}
@@ -34,17 +34,17 @@ func (z *Z3) Simplify[T z3.Value](x T) T {
 }
 
 func (z *Z3) IsMaybeSAT(expr z3.Bool) bool {
-	timeout := z.conf.LightCheckTimeout.Milliseconds()
+	timeout := z.Conf.LightCheckTimeout.Milliseconds()
 	if timeout <= 0 {
 		panic("invalid light check timeout")
 	}
 
-	c := z.ctx.Config()
+	c := z.Ctx.Config()
 
 	c.SetUint("timeout", uint(timeout))
 	defer c.SetUint("timeout", 0)
 
-	s := z3.NewSolver(z.ctx)
+	s := z3.NewSolver(z.Ctx)
 	s.Assert(expr)
 
 	sat, err := s.Check()
@@ -53,17 +53,17 @@ func (z *Z3) IsMaybeSAT(expr z3.Bool) bool {
 }
 
 func (z *Z3) Check(expr z3.Bool) any {
-	timeout := z.conf.HeavyCheckTimeout.Milliseconds()
+	timeout := z.Conf.HeavyCheckTimeout.Milliseconds()
 	if timeout <= 0 {
 		panic("invalid heavy check timeout")
 	}
 
-	c := z.ctx.Config()
+	c := z.Ctx.Config()
 
 	c.SetUint("timeout", uint(timeout))
 	defer c.SetUint("timeout", 0)
 
-	solver := z3.NewSolver(z.ctx)
+	solver := z3.NewSolver(z.Ctx)
 	solver.Assert(expr)
 
 	sat, err := solver.Check()

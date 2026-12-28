@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 
 	"github.com/vityaman-edu/gosvm/internal/event"
+	"github.com/vityaman-edu/gosvm/internal/gosmt"
 	"github.com/vityaman-edu/gosvm/internal/interpreter"
 	"github.com/vityaman-edu/gosvm/internal/scheduler"
 	"github.com/vityaman-edu/gosvm/internal/smt"
@@ -70,7 +71,7 @@ func entrypoint(function ssa.Function, solver *smt.Z3) *State {
 	entry := state.Entrypoint(function.Entry(), solver)
 
 	for _, param := range function.Go.Params {
-		value, err := solver.TranslateValue(param, entry.Locals)
+		value, err := gosmt.TranslateValue(solver, param, entry.Locals)
 		if err != nil {
 			panic(err)
 		}

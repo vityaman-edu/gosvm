@@ -33,7 +33,11 @@ pre-commit install
 ## Test
 
 ```sh
+# Linter
 pre-commit run --all-files
+
+# Integration Tests
+pre-commit run gosvm-test --all-files --hook-stage manual -v
 ```
 
 ## Build

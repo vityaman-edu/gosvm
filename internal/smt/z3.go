@@ -19,8 +19,8 @@ type Z3Config struct {
 }
 
 type Z3 struct {
-	ctx  *z3.Context
-	conf Z3Config
+	Ctx  *z3.Context
+	Conf Z3Config
 }
 
 func NewZ3(conf Z3Config) *Z3 {
@@ -36,7 +36,7 @@ func NewZ3(conf Z3Config) *Z3 {
 	zconf := z3.NewContextConfig()
 
 	return &Z3{
-		ctx:  z3.NewContext(zconf),
-		conf: conf,
+		Ctx:  z3.NewContext(zconf),
+		Conf: conf,
 	}
 }
