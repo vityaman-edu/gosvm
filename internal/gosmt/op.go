@@ -258,55 +258,6 @@ func applyBoolBinOp(operation *gossa.BinOp, lhs, rhs z3.Value) (z3.Bool, error) 
 	}
 }
 
-func (z Z3) translateConst(literal *gossa.Const, _ Symbols) (z3.Value, error) {
-	switch literal.Value.Kind() {
-	case constant.Unknown:
-		return nil, ssa.ErrorVf("unknown constant kind", literal)
-
-	case constant.Bool:
-		x := constant.BoolVal(literal.Value)
-
-		return z.Bool(x), nil
-
-	case constant.String:
-		return z.Bool(false), nil // dummy
-
-	case constant.Int:
-		x, ok := constant.Int64Val(literal.Value)
-		if !ok {
-			return nil, ssa.ErrorVf("Too large Int constant", literal)
-		}
-
-		return z.Ctx.FromInt(x, z.Ctx.IntSort()), nil
-
-	case constant.Float:
-		return z.translateConstFloat(literal)
-
-	case constant.Complex:
-		return nil, ssa.ErrorVf("Complex constant is not supported", literal)
-
-	default:
-		return nil, ssa.ErrorVf("unsupported constant kind %d", literal, literal.Value.Kind())
-	}
-}
-
-func (z Z3) translateConstFloat(literal *gossa.Const) (z3.Value, error) {
-	switch literal.Type().Underlying() {
-	case types.Typ[types.Float32]:
-		x, _ := constant.Float32Val(literal.Value)
-
-		return z.Ctx.FromFloat32(x, z.Ctx.FloatSort(8, 24)), nil //nolint:mnd // IEEE 754 binary32.
-
-	case types.Typ[types.Float64]:
-		x, _ := constant.Float64Val(literal.Value)
-
-		return z.Ctx.FromFloat64(x, z.Ctx.FloatSort(11, 53)), nil //nolint:mnd // IEEE 754 binary64.
-
-	default:
-		return nil, ssa.ErrorVf("unsupported float constant type %s", literal, literal.Type())
-	}
-}
-
 //nolint:cyclop // Each unary operator validates its operand.
 func (z Z3) translateUnOp(operation *gossa.UnOp, symbols Symbols) (z3.Value, error) {
 	operand, err := z.TranslateValue(operation.X, symbols)
@@ -353,5 +304,54 @@ func (z Z3) translateUnOp(operation *gossa.UnOp, symbols Symbols) (z3.Value, err
 
 	default:
 		return nil, ssa.Errorf("unknown UnOp %s", operation.Pos(), operation.Op)
+	}
+}
+
+func (z Z3) translateConst(literal *gossa.Const, _ Symbols) (z3.Value, error) {
+	switch literal.Value.Kind() {
+	case constant.Unknown:
+		return nil, ssa.ErrorVf("unknown constant kind", literal)
+
+	case constant.Bool:
+		x := constant.BoolVal(literal.Value)
+
+		return z.Bool(x), nil
+
+	case constant.String:
+		return z.Bool(false), nil // dummy
+
+	case constant.Int:
+		x, ok := constant.Int64Val(literal.Value)
+		if !ok {
+			return nil, ssa.ErrorVf("Too large Int constant", literal)
+		}
+
+		return z.Ctx.FromInt(x, z.Ctx.IntSort()), nil
+
+	case constant.Float:
+		return z.translateConstFloat(literal)
+
+	case constant.Complex:
+		return nil, ssa.ErrorVf("Complex constant is not supported", literal)
+
+	default:
+		return nil, ssa.ErrorVf("unsupported constant kind %d", literal, literal.Value.Kind())
+	}
+}
+
+func (z Z3) translateConstFloat(literal *gossa.Const) (z3.Value, error) {
+	switch literal.Type().Underlying() {
+	case types.Typ[types.Float32]:
+		x, _ := constant.Float32Val(literal.Value)
+
+		return z.Ctx.FromFloat32(x, z.Ctx.FloatSort(8, 24)), nil //nolint:mnd // IEEE 754 binary32.
+
+	case types.Typ[types.Float64]:
+		x, _ := constant.Float64Val(literal.Value)
+
+		return z.Ctx.FromFloat64(x, z.Ctx.FloatSort(11, 53)), nil //nolint:mnd // IEEE 754 binary64.
+
+	default:
+		return nil, ssa.ErrorVf("unsupported float constant type %s", literal, literal.Type())
 	}
 }
