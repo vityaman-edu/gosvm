@@ -23,7 +23,7 @@
   `go_package_api`, `go_symbol_references`, `go_rename_symbol`,
   `go_diagnostics`.
 
-- Use `pre-commit run` command for a verification.
+- Use `pre-commit run .* --all-files .*` command for a verification.
 
 - Note, that commands are run inside the sandbox.
 

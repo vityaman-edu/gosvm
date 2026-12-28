@@ -35,8 +35,8 @@ func (z Z3) translateBinOp(binop *gossa.BinOp, symbols Symbols) (z3.Value, error
 
 func (z Z3) translateBinOpArith(binop *gossa.BinOp, lhs, rhs z3.Value) (z3.Value, error) {
 	switch lhs := lhs.(type) {
-	case z3.Int:
-		return dispatchBinOp(binop, lhs, rhs, z.translateBinOpArithInt)
+	case z3.BV:
+		return dispatchBinOp(binop, lhs, rhs, z.translateBinOpArithBV)
 	case z3.Float:
 		return dispatchBinOp(binop, lhs, rhs, z.translateBinOpArithFloat)
 	case z3.Bool:
@@ -48,8 +48,8 @@ func (z Z3) translateBinOpArith(binop *gossa.BinOp, lhs, rhs z3.Value) (z3.Value
 
 func (z Z3) translateBinOpCmp(binop *gossa.BinOp, lhs, rhs z3.Value) (z3.Value, error) {
 	switch lhs := lhs.(type) {
-	case z3.Int:
-		return dispatchBinOp(binop, lhs, rhs, z.translateBinOpCmpInt)
+	case z3.BV:
+		return dispatchBinOp(binop, lhs, rhs, z.translateBinOpCmpBV)
 	case z3.Float:
 		return dispatchBinOp(binop, lhs, rhs, z.translateBinOpCmpFloat)
 	case z3.Bool:
@@ -61,8 +61,8 @@ func (z Z3) translateBinOpCmp(binop *gossa.BinOp, lhs, rhs z3.Value) (z3.Value, 
 
 func (z Z3) translateBinOpLogic(binop *gossa.BinOp, lhs, rhs z3.Value) (z3.Value, error) {
 	switch lhs := lhs.(type) {
-	case z3.Int:
-		return dispatchBinOp(binop, lhs, rhs, z.translateBinOpLogicInt)
+	case z3.BV:
+		return dispatchBinOp(binop, lhs, rhs, z.translateBinOpLogicBV)
 	case z3.Float:
 		return dispatchBinOp(binop, lhs, rhs, z.translateBinOpLogicFloat)
 	case z3.Bool:
@@ -86,7 +86,7 @@ func dispatchBinOp[T z3.Value](
 	return translate(binop, lhs, r)
 }
 
-func (z Z3) translateBinOpArithInt(binop *gossa.BinOp, lhs, rhs z3.Int) (z3.Value, error) {
+func (Z3) translateBinOpArithBV(binop *gossa.BinOp, lhs, rhs z3.BV) (z3.Value, error) {
 	switch binop.Op {
 	case token.ADD:
 		return lhs.Add(rhs), nil
@@ -95,19 +95,18 @@ func (z Z3) translateBinOpArithInt(binop *gossa.BinOp, lhs, rhs z3.Int) (z3.Valu
 	case token.MUL:
 		return lhs.Mul(rhs), nil
 	case token.QUO, token.REM: // https://go.dev/ref/spec#Integer_operators
-		zero, ok := z.Ctx.FromInt(0, z.Ctx.IntSort()).(z3.Int)
-		if !ok {
-			return nil, ssa.ErrorVf("expected integer zero", binop)
+		divide, modulo := z3.BV.SDiv, z3.BV.SRem
+		if sign(binop.X.Type()) > 0 {
+			divide, modulo = z3.BV.UDiv, z3.BV.URem
 		}
 
-		opd := z3.Int.Div
-		if binop.Op == token.REM {
-			opd = z3.Int.Mod
+		if binop.Op == token.QUO {
+			return divide(lhs, rhs), nil
 		}
 
-		return lhs.LT(zero).IfThenElse(opd(lhs.Neg(), rhs).Neg(), opd(lhs, rhs)), nil
+		return modulo(lhs, rhs), nil
 	default:
-		return nil, ssa.ErrorVf("unknown Int arithmetic BinOp %s", binop, binop.Op)
+		return nil, ssa.ErrorVf("unknown BV arithmetic BinOp %s", binop, binop.Op)
 	}
 }
 
@@ -132,23 +131,49 @@ func (Z3) translateBinOpArithBool(binop *gossa.BinOp, _, _ z3.Bool) (z3.Value, e
 	return nil, ssa.ErrorVf("BinOp %s is not supported for boolean operands", binop, binop.Op)
 }
 
-func (Z3) translateBinOpCmpInt(binop *gossa.BinOp, lhs, rhs z3.Int) (z3.Value, error) {
+func (Z3) translateBinOpCmpBV(binop *gossa.BinOp, lhs, rhs z3.BV) (z3.Value, error) {
 	switch binop.Op {
 	case token.EQL:
 		return lhs.Eq(rhs), nil
 	case token.NEQ:
 		return lhs.NE(rhs), nil
-	case token.LSS:
-		return lhs.LT(rhs), nil
-	case token.LEQ:
-		return lhs.LE(rhs), nil
-	case token.GTR:
-		return lhs.GT(rhs), nil
-	case token.GEQ:
-		return lhs.GE(rhs), nil
 	default:
-		return nil, ssa.ErrorVf("unknown Int comparison BinOp %s", binop, binop.Op)
+		return compareBV(binop, lhs, rhs)
 	}
+}
+
+func compareBV(binop *gossa.BinOp, lhs, rhs z3.BV) (z3.Value, error) {
+	signed := map[token.Token]func(z3.BV, z3.BV) z3.Bool{
+		token.LSS: z3.BV.SLT,
+		token.LEQ: z3.BV.SLE,
+		token.GTR: z3.BV.SGT,
+		token.GEQ: z3.BV.SGE,
+	}
+
+	unsigned := map[token.Token]func(z3.BV, z3.BV) z3.Bool{
+		token.LSS: z3.BV.ULT,
+		token.LEQ: z3.BV.ULE,
+		token.GTR: z3.BV.UGT,
+		token.GEQ: z3.BV.UGE,
+	}
+
+	var ops map[token.Token]func(z3.BV, z3.BV) z3.Bool
+
+	switch sign(binop.X.Type()) {
+	case -1:
+		ops = signed
+	case +1:
+		ops = unsigned
+	default:
+		return nil, ssa.ErrorVf("unexpected operand sign on %s", binop, binop.Op)
+	}
+
+	op, ok := ops[binop.Op]
+	if !ok {
+		return nil, ssa.ErrorVf("unknown BV comparison BinOp %s", binop, binop.Op)
+	}
+
+	return op(lhs, rhs), nil
 }
 
 func (Z3) translateBinOpCmpFloat(binop *gossa.BinOp, lhs, rhs z3.Float) (z3.Value, error) {
@@ -183,30 +208,18 @@ func (Z3) translateBinOpCmpBool(binop *gossa.BinOp, lhs, rhs z3.Bool) (z3.Value,
 	}
 }
 
-func (Z3) translateBinOpLogicInt(binop *gossa.BinOp, lhs, rhs z3.Int) (z3.Value, error) {
-	pos := binop.Pos()
-
-	lhsBV, err := toBV(lhs, binop.X.Type(), pos)
-	if err != nil {
-		return nil, err
-	}
-
-	rhsBV, err := toBV(rhs, binop.Y.Type(), pos)
-	if err != nil {
-		return nil, err
-	}
-
+func (Z3) translateBinOpLogicBV(binop *gossa.BinOp, lhs, rhs z3.BV) (z3.Value, error) {
 	switch binop.Op {
 	case token.AND:
-		return fromBV(lhsBV.And(rhsBV), binop.Type(), pos)
+		return lhs.And(rhs), nil
 	case token.OR:
-		return fromBV(lhsBV.Or(rhsBV), binop.Type(), pos)
+		return lhs.Or(rhs), nil
 	case token.XOR:
-		return fromBV(lhsBV.Xor(rhsBV), binop.Type(), pos)
+		return lhs.Xor(rhs), nil
 	case token.SHL, token.SHR:
-		return shiftBV(binop, lhsBV, rhsBV)
+		return shiftBV(binop, lhs, rhs)
 	default:
-		return nil, ssa.ErrorVf("unknown Int bitwise BinOp %s", binop, binop.Op)
+		return nil, ssa.ErrorVf("unknown BV bitwise BinOp %s", binop, binop.Op)
 	}
 }
 
@@ -250,5 +263,5 @@ func shiftBV(binop *gossa.BinOp, value, count z3.BV) (z3.Value, error) {
 		return nil, ssa.ErrorVf("unexpected shift op %s", binop, binop.Op)
 	}
 
-	return fromBV(value, binop.Type(), binop.Pos())
+	return value, nil
 }

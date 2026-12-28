@@ -12,7 +12,7 @@ func (z *Z3) Bool(b bool) z3.Bool {
 
 func (z *Z3) SelfEqual(value z3.Value) z3.Bool {
 	switch value := value.(type) {
-	case z3.Int:
+	case z3.BV:
 		return value.Eq(value)
 	case z3.Bool:
 		return value.Eq(value)

@@ -15,8 +15,8 @@ func (z Z3) translateUnOp(unop *gossa.UnOp, symbols Symbols) (z3.Value, error) {
 	}
 
 	switch operand := operand.(type) {
-	case z3.Int:
-		return z.translateUnOpInt(unop, operand)
+	case z3.BV:
+		return z.translateUnOpBV(unop, operand)
 	case z3.Float:
 		return z.translateUnOpFloat(unop, operand)
 	case z3.Bool:
@@ -26,19 +26,12 @@ func (z Z3) translateUnOp(unop *gossa.UnOp, symbols Symbols) (z3.Value, error) {
 	}
 }
 
-func (Z3) translateUnOpInt(unop *gossa.UnOp, operand z3.Int) (z3.Value, error) {
+func (Z3) translateUnOpBV(unop *gossa.UnOp, operand z3.BV) (z3.Value, error) {
 	switch unop.Op {
 	case token.SUB:
 		return operand.Neg(), nil
 	case token.XOR:
-		typ := unop.X.Type()
-
-		bits, err := toBV(operand, typ, unop.Pos())
-		if err != nil {
-			return nil, err
-		}
-
-		return fromBV(bits.Not(), typ, unop.Pos())
+		return operand.Not(), nil
 	case token.NOT:
 		return nil, ssa.Errorf("UnOp %s expects a boolean operand, got %T", unop.Pos(), unop.Op, operand)
 	case token.ARROW:

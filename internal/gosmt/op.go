@@ -3,6 +3,7 @@ package gosmt
 import (
 	"go/constant"
 	"go/types"
+	"math/big"
 
 	"github.com/ebukreev/go-z3/z3"
 	"github.com/vityaman-edu/gosvm/internal/ssa"
@@ -31,12 +32,17 @@ func (z Z3) translateConst(literal *gossa.Const, _ Symbols) (z3.Value, error) {
 		return z.Bool(false), nil // dummy
 
 	case constant.Int:
-		x, ok := constant.Int64Val(literal.Value)
-		if !ok {
-			return nil, ssa.ErrorVf("Too large Int constant", literal)
+		bits := width(literal.Type())
+		if bits == 0 {
+			return nil, ssa.ErrorVf("unsupported integer constant type %s", literal, literal.Type())
 		}
 
-		return z.Ctx.FromInt(x, z.Ctx.IntSort()), nil
+		x, ok := new(big.Int).SetString(literal.Value.ExactString(), 10) //nolint:mnd // decimal string.
+		if !ok {
+			return nil, ssa.ErrorVf("invalid Int constant %s", literal, literal.Value.ExactString())
+		}
+
+		return z.Ctx.FromBigInt(x, z.Ctx.BVSort(bits)), nil
 
 	case constant.Float:
 		return z.translateConstFloat(literal)

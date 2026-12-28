@@ -1,7 +1,6 @@
 package gosmt
 
 import (
-	"go/token"
 	"go/types"
 	"strconv"
 
@@ -28,36 +27,6 @@ func (Z3) translateMultiConvert(v *gossa.MultiConvert, _ Symbols) (z3.Value, err
 
 func (Z3) translateTypeAssert(v *gossa.TypeAssert, _ Symbols) (z3.Value, error) {
 	return nil, ssa.Errorf("TypeAssert is not supported", v.Pos())
-}
-
-func toBV(value z3.Value, typ types.Type, pos token.Pos) (z3.BV, error) {
-	integer, ok := value.(z3.Int)
-	if !ok {
-		return z3.BV{}, ssa.Errorf("expected integer operand, got %T", pos, value)
-	}
-
-	n := width(typ)
-	if n == 0 {
-		return z3.BV{}, ssa.Errorf("unsupported integer operand type %s", pos, typ)
-	}
-
-	return integer.ToBV(n), nil
-}
-
-func fromBV(value z3.Value, typ types.Type, pos token.Pos) (z3.Value, error) {
-	bits, ok := value.(z3.BV)
-	if !ok {
-		return nil, ssa.Errorf("expected bitvector result, got %T", pos, value)
-	}
-
-	switch sign(typ) {
-	case -1:
-		return bits.SToInt(), nil
-	case +1:
-		return bits.UToInt(), nil
-	default:
-		return nil, ssa.Errorf("unsupported integer result type %s", pos, typ)
-	}
 }
 
 func sign(t types.Type) int {

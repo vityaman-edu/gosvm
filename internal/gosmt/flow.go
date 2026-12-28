@@ -42,7 +42,7 @@ func (z Z3) translateParameter(parameter *gossa.Parameter, symbols Symbols) (z3.
 	case types.Float64:
 		sort = z.Ctx.FloatSort(11, 53) //nolint:mnd // IEEE 754 binary64.
 	case types.Int:
-		sort = z.Ctx.IntSort()
+		sort = z.Ctx.BVSort(width(basic))
 	case types.Bool:
 		sort = z.Ctx.BoolSort()
 	default:

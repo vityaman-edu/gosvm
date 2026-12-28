@@ -9,7 +9,7 @@ import (
 
 func goLiteral(value z3.Value) string {
 	switch value := value.(type) {
-	case z3.Int:
+	case z3.BV:
 		n, _, ok := value.AsInt64()
 		if !ok {
 			panic(fmt.Sprintf("unsupported integer value %s", value))
