@@ -38,6 +38,7 @@ func (memory *Memory) Condition() z3.Bool {
 	for _, addr := range memory.distinctBySort {
 		cond.And(memory.z3.Ctx.Distinct(addr...))
 	}
+
 	return cond
 }
 
@@ -57,15 +58,16 @@ func (memory *Memory) Allocate(t types.Type) (z3.Value, error) {
 
 func (memory *Memory) Load(addr z3.Value) z3.Value {
 	area := memory.getAreaBySort(addr.Sort(), z3.Sort{})
+
 	return area.Select(addr)
 }
 
-func (memory *Memory) Store(addr z3.Value, val z3.Value) {
+func (memory *Memory) Store(addr, val z3.Value) {
 	area := memory.getAreaBySort(addr.Sort(), val.Sort())
 	memory.areaBySort[toAddrSort(addr.Sort())] = area.Store(addr, val)
 }
 
-func (memory *Memory) getAreaBySort(addrSort z3.Sort, valSort z3.Sort) z3.Array {
+func (memory *Memory) getAreaBySort(addrSort, valSort z3.Sort) z3.Array {
 	addrSortName := toAddrSort(addrSort)
 
 	area, ok := memory.areaBySort[addrSortName]

@@ -1,6 +1,7 @@
 package memory
 
 import (
+	"errors"
 	"fmt"
 	"go/types"
 
@@ -11,48 +12,49 @@ import (
 
 type addrSort string
 
+var errUnsupportedGoType = errors.New("unsupported go type")
+
 type addrSorts struct {
 	z3           *smt.Z3
-	nameByGoType typeutil.Map
 	sortByName   map[addrSort]z3.Sort
+	nameByGoType typeutil.Map
 }
 
 func newAddrSorts(solver *smt.Z3) *addrSorts {
 	return &addrSorts{
 		z3:           solver,
-		nameByGoType: typeutil.Map{},
 		sortByName:   make(map[addrSort]z3.Sort),
+		nameByGoType: typeutil.Map{},
 	}
 }
 
-func (registry *addrSorts) getAddrSortFromType(t types.Type) (z3.Sort, error) {
-	name := registry.nameByGoType.At(t)
-	if name != nil {
-		return registry.sortByName[addrSort(name.(string))], nil
+func (registry *addrSorts) getAddrSortFromType(typ types.Type) (z3.Sort, error) {
+	if name, ok := registry.nameByGoType.At(typ).(addrSort); ok {
+		return registry.sortByName[name], nil
 	}
 
-	name, err := registry.makeAddrSortFromType(t)
+	name, err := registry.makeAddrSortFromType(typ)
 	if err != nil {
 		return z3.Sort{}, err
 	}
 
-	sort := registry.z3.Ctx.UninterpretedSort(name.(string))
-	registry.sortByName[addrSort(name.(string))] = sort
+	sort := registry.z3.Ctx.UninterpretedSort(name)
+	registry.sortByName[addrSort(name)] = sort
 
 	return sort, nil
 }
 
-func (registry *addrSorts) makeAddrSortFromType(t types.Type) (string, error) {
-	switch t := types.Unalias(t).(type) {
+func (registry *addrSorts) makeAddrSortFromType(typ types.Type) (string, error) {
+	switch typ := types.Unalias(typ).(type) {
 	case *types.Basic:
-		return registry.makeAddrSortFromBasicType(t)
+		return registry.makeAddrSortFromBasicType(typ)
 	default:
-		return "", fmt.Errorf("unsupported go type %s", t)
+		return "", fmt.Errorf("%w %s", errUnsupportedGoType, typ)
 	}
 }
 
-func (registry *addrSorts) makeAddrSortFromBasicType(t *types.Basic) (string, error) {
-	return "Addr_" + t.Name(), nil
+func (registry *addrSorts) makeAddrSortFromBasicType(typ *types.Basic) (string, error) {
+	return "Addr_" + typ.Name(), nil
 }
 
 func toAddrSort(sort z3.Sort) addrSort {

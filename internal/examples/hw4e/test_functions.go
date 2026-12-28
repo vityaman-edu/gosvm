@@ -17,3 +17,7 @@ func testLocalEsc() *int {
 	y := &x
 	return y
 }
+
+func main() {
+
+}

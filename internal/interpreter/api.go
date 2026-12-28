@@ -12,10 +12,10 @@ type Interpreter struct {
 	z3       gosmt.Z3
 }
 
-func New(z3 gosmt.Z3, observer Observer) *Interpreter {
+func New(solver gosmt.Z3, observer Observer) *Interpreter {
 	return &Interpreter{
 		observer: observer,
-		z3:       z3,
+		z3:       solver,
 	}
 }
 
