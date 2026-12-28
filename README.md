@@ -59,6 +59,23 @@ go build -o ./gosvm ./cmd/gosvm
 ./gosvm -function-re simpleLoop -limit 16 -print-path internal/examples/hw1/test_functions.go
 ```
 
+## Architecture
+
+```sh
+cmd/gosvm       # CLI application
+internal/
+  event         # observer, e.g. on execution exit, panic, unsat...
+  examples      # test cases
+  gosmt         # an translation from SSA values to SMT expressions
+  interpreter   # interpret :: State -> [State]
+  scheduler     # path selector (random is used)
+  smt           # wrapper of Z3
+  ssa           # wrapper of tools/go/ssa
+  state         # execution state (context) definition
+  svm           # a facade and GoSVM entrypoint
+  ut            # unit test generator
+```
+
 ## Learning
 
 See the [course/README.md](course/README.md).
