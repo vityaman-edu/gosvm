@@ -7,6 +7,7 @@ import (
 
 	"github.com/ebukreev/go-z3/z3"
 	"github.com/vityaman-edu/gosvm/internal/ssa"
+	gotypes "github.com/vityaman-edu/gosvm/internal/types"
 	gossa "golang.org/x/tools/go/ssa"
 )
 
@@ -28,7 +29,7 @@ func (z Z3) translateConst(literal *gossa.Const, _ Symbols) (z3.Value, error) {
 		return z.Bool(false), nil // dummy
 
 	case constant.Int:
-		bits := width(literal.Type())
+		bits := gotypes.Width(literal.Type())
 		if bits == 0 {
 			return nil, ssa.ErrorVf("unsupported integer constant type %s", literal, literal.Type())
 		}

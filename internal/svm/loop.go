@@ -5,7 +5,7 @@ import (
 	"math/rand/v2"
 
 	"github.com/vityaman-edu/gosvm/internal/event"
-	"github.com/vityaman-edu/gosvm/internal/gosmt"
+	gosmt "github.com/vityaman-edu/gosvm/internal/expr" // TODO: replace `gosmt.` usages with `expr.`
 	"github.com/vityaman-edu/gosvm/internal/interpreter"
 	"github.com/vityaman-edu/gosvm/internal/scheduler"
 	"github.com/vityaman-edu/gosvm/internal/smt"

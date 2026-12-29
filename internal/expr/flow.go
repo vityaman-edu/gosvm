@@ -1,8 +1,6 @@
 package gosmt
 
 import (
-	"go/types"
-
 	"github.com/ebukreev/go-z3/z3"
 	"github.com/vityaman-edu/gosvm/internal/ssa"
 	gossa "golang.org/x/tools/go/ssa"
@@ -25,24 +23,9 @@ func (z Z3) translateParameter(parameter *gossa.Parameter, symbols Symbols) (z3.
 		return cached, nil
 	}
 
-	basic, ok := parameter.Type().Underlying().(*types.Basic)
-	if !ok {
-		return nil, ssa.ErrorVf("Parameter type is not supported", parameter)
-	}
-
-	var sort z3.Sort
-
-	switch basic.Kind() {
-	case types.Float32:
-		sort = z.Ctx.FloatSort(8, 24) //nolint:mnd // IEEE 754 binary32.
-	case types.Float64:
-		sort = z.Ctx.FloatSort(11, 53) //nolint:mnd // IEEE 754 binary64.
-	case types.Int:
-		sort = z.Ctx.BVSort(width(basic))
-	case types.Bool:
-		sort = z.Ctx.BoolSort()
-	default:
-		return nil, ssa.ErrorVf("Parameter type is not supported", parameter)
+	sort, err := TZ3{Z3: z.Z3}.Sort(parameter.Type())
+	if err != nil {
+		return nil, err
 	}
 
 	x := z.Ctx.Const(parameter.Name(), sort)

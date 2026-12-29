@@ -13,7 +13,7 @@ func (interp *Interpreter) interpretAlloc(state *State, instr *gossa.Alloc) []*S
 		return interp.unsupported(state)
 	}
 
-	addr, err := state.Memory.Allocate(typ.Elem())
+	addr, err := state.Memory.Alloc(typ.Elem())
 	if err != nil {
 		return interp.unsupported(state)
 	}
@@ -29,7 +29,10 @@ func (interp *Interpreter) interpretLoad(state *State, instr *gossa.UnOp) []*Sta
 		return interp.unsupported(state)
 	}
 
-	val := state.Memory.Load(addr)
+	val, err := state.Memory.Load(addr)
+	if err != nil {
+		return interp.unsupported(state)
+	}
 
 	interp.store(state, instr, val)
 
@@ -47,7 +50,11 @@ func (interp *Interpreter) interpretStore(state *State, instr *gossa.Store) []*S
 		return interp.unsupported(state)
 	}
 
-	state.Memory.Store(addr, val)
+	err = state.Memory.Store(addr, val)
+	if err != nil {
+		return interp.unsupported(state)
+	}
+
 	interp.observer.OnMemoryStore(event.MemoryStoreEvent{
 		Block:    state.Block(),
 		SmtAddr:  addr,

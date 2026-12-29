@@ -3,7 +3,7 @@ package interpreter
 import (
 	"github.com/ebukreev/go-z3/z3"
 	"github.com/vityaman-edu/gosvm/internal/event"
-	"github.com/vityaman-edu/gosvm/internal/gosmt"
+	gosmt "github.com/vityaman-edu/gosvm/internal/expr" // TODO replace `gosmt.` with `expr.` usages
 	gossa "golang.org/x/tools/go/ssa"
 )
 

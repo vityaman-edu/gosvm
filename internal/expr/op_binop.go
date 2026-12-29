@@ -5,6 +5,7 @@ import (
 
 	"github.com/ebukreev/go-z3/z3"
 	"github.com/vityaman-edu/gosvm/internal/ssa"
+	gotypes "github.com/vityaman-edu/gosvm/internal/types"
 	gossa "golang.org/x/tools/go/ssa"
 )
 
@@ -96,7 +97,7 @@ func (Z3) translateBinOpArithBV(binop *gossa.BinOp, lhs, rhs z3.BV) (z3.Value, e
 		return lhs.Mul(rhs), nil
 	case token.QUO, token.REM: // https://go.dev/ref/spec#Integer_operators
 		divide, modulo := z3.BV.SDiv, z3.BV.SRem
-		if sign(binop.X.Type()) > 0 {
+		if gotypes.Sign(binop.X.Type()) > 0 {
 			divide, modulo = z3.BV.UDiv, z3.BV.URem
 		}
 
@@ -159,7 +160,7 @@ func compareBV(binop *gossa.BinOp, lhs, rhs z3.BV) (z3.Value, error) {
 
 	var ops map[token.Token]func(z3.BV, z3.BV) z3.Bool
 
-	switch sign(binop.X.Type()) {
+	switch gotypes.Sign(binop.X.Type()) {
 	case -1:
 		ops = signed
 	case +1:
@@ -241,7 +242,7 @@ func (Z3) translateBinOpLogicBool(binop *gossa.BinOp, lhs, rhs z3.Bool) (z3.Valu
 }
 
 func shiftBV(binop *gossa.BinOp, value, count z3.BV) (z3.Value, error) {
-	if valueW, countW := width(binop.X.Type()), width(binop.Y.Type()); countW != valueW {
+	if valueW, countW := gotypes.Width(binop.X.Type()), gotypes.Width(binop.Y.Type()); countW != valueW {
 		return nil, ssa.ErrorVf(
 			"shift %s requires equal widths, got value width %d and count width %d",
 			binop, binop.Op, valueW, countW)
@@ -251,7 +252,7 @@ func shiftBV(binop *gossa.BinOp, value, count z3.BV) (z3.Value, error) {
 	case token.SHL:
 		value = value.Lsh(count)
 	case token.SHR:
-		switch sign(binop.X.Type()) {
+		switch gotypes.Sign(binop.X.Type()) {
 		case -1:
 			value = value.SRsh(count)
 		case +1:
