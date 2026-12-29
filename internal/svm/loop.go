@@ -15,11 +15,13 @@ import (
 )
 
 type loopInput struct {
-	Function ssa.Function
-	FileSet  *token.FileSet
-	Limit    int
-	Seed     uint64
-	LogConf  LogConfig
+	Function         ssa.Function
+	FileSet          *token.FileSet
+	Limit            int
+	Seed             uint64
+	LightCheckRlimit uint
+	HeavyCheckRlimit uint
+	LogConf          LogConfig
 }
 
 func loop(input loopInput) ut.TestSuite {
@@ -87,8 +89,8 @@ func entrypoint(function ssa.Function, solver gosmt.Z3) *State {
 
 func newZ3(input *loopInput) *smt.Z3 {
 	return smt.NewZ3(smt.Z3Config{
-		RandomSeed:        uint(input.Seed),
-		LightCheckTimeout: smt.LightCheckTimeoutDefault,
-		HeavyCheckTimeout: smt.HeavyCheckTimeoutDefault,
+		RandomSeed:       uint(input.Seed),
+		LightCheckRlimit: input.LightCheckRlimit,
+		HeavyCheckRlimit: input.HeavyCheckRlimit,
 	})
 }

@@ -36,3 +36,6 @@
 
 - You can find dependencies (packages) source code in
   `~/go/pkg/mod`.
+
+- Be careful about thinking. Ensure you do not report thinking
+  to user, only the concise report.

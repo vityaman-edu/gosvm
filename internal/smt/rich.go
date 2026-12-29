@@ -34,15 +34,15 @@ func (z *Z3) Simplify[T z3.Value](x T) T {
 }
 
 func (z *Z3) IsMaybeSAT(expr z3.Bool) bool {
-	timeout := z.Conf.LightCheckTimeout.Milliseconds()
-	if timeout <= 0 {
-		panic("invalid light check timeout")
+	rlimit := z.Conf.LightCheckRlimit
+	if rlimit == 0 {
+		panic("invalid light check rlimit")
 	}
 
 	c := z.Ctx.Config()
 
-	c.SetUint("timeout", uint(timeout))
-	defer c.SetUint("timeout", 0)
+	c.SetUint("rlimit", rlimit)
+	defer c.SetUint("rlimit", 0)
 
 	s := z3.NewSolver(z.Ctx)
 	s.Assert(expr)
@@ -53,15 +53,15 @@ func (z *Z3) IsMaybeSAT(expr z3.Bool) bool {
 }
 
 func (z *Z3) Check(expr z3.Bool) any {
-	timeout := z.Conf.HeavyCheckTimeout.Milliseconds()
-	if timeout <= 0 {
-		panic("invalid heavy check timeout")
+	rlimit := z.Conf.HeavyCheckRlimit
+	if rlimit == 0 {
+		panic("invalid heavy check rlimit")
 	}
 
 	c := z.Ctx.Config()
 
-	c.SetUint("timeout", uint(timeout))
-	defer c.SetUint("timeout", 0)
+	c.SetUint("rlimit", rlimit)
+	defer c.SetUint("rlimit", 0)
 
 	solver := z3.NewSolver(z.Ctx)
 	solver.Assert(expr)

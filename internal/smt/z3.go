@@ -1,21 +1,19 @@
 package smt
 
 import (
-	"time"
-
 	"github.com/ebukreev/go-z3/z3"
 )
 
 const (
-	RandomSeedDefault        = 0
-	LightCheckTimeoutDefault = 100 * time.Millisecond
-	HeavyCheckTimeoutDefault = 5 * time.Second
+	RandomSeedDefault       = 0
+	LightCheckRlimitDefault = 150_000
+	HeavyCheckRlimitDefault = 7_500_000
 )
 
 type Z3Config struct {
-	RandomSeed        uint
-	LightCheckTimeout time.Duration
-	HeavyCheckTimeout time.Duration
+	RandomSeed       uint
+	LightCheckRlimit uint
+	HeavyCheckRlimit uint
 }
 
 type Z3 struct {
@@ -24,12 +22,12 @@ type Z3 struct {
 }
 
 func NewZ3(conf Z3Config) *Z3 {
-	if conf.LightCheckTimeout.Milliseconds() == 0 {
-		conf.LightCheckTimeout = LightCheckTimeoutDefault
+	if conf.LightCheckRlimit == 0 {
+		conf.LightCheckRlimit = LightCheckRlimitDefault
 	}
 
-	if conf.HeavyCheckTimeout.Milliseconds() == 0 {
-		conf.HeavyCheckTimeout = HeavyCheckTimeoutDefault
+	if conf.HeavyCheckRlimit == 0 {
+		conf.HeavyCheckRlimit = HeavyCheckRlimitDefault
 	}
 
 	// see https://github.com/vityaman-edu/gosvm/issues/12

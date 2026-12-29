@@ -12,14 +12,16 @@ import (
 )
 
 type Input struct {
-	Text       string
-	Path       string
-	FunctionRe *regexp.Regexp
-	UTPath     string
-	Limit      int
-	Seed       uint64
-	PrintSSA   bool
-	LogConf    LogConfig
+	Text             string
+	Path             string
+	FunctionRe       *regexp.Regexp
+	UTPath           string
+	Limit            int
+	Seed             uint64
+	LightCheckRlimit uint
+	HeavyCheckRlimit uint
+	PrintSSA         bool
+	LogConf          LogConfig
 }
 
 func Go(input *Input) {
@@ -62,11 +64,13 @@ func goSSA(pkg ssa.Package, input *Input, name string) (ut.TestSuite, error) {
 	}
 
 	suite := loop(loopInput{
-		Function: function,
-		FileSet:  pkg.FileSet,
-		Limit:    input.Limit,
-		Seed:     input.Seed,
-		LogConf:  input.LogConf,
+		Function:         function,
+		FileSet:          pkg.FileSet,
+		Limit:            input.Limit,
+		Seed:             input.Seed,
+		LightCheckRlimit: input.LightCheckRlimit,
+		HeavyCheckRlimit: input.HeavyCheckRlimit,
+		LogConf:          input.LogConf,
 	})
 
 	return suite, nil

@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/vityaman-edu/gosvm/internal/smt"
 	"github.com/vityaman-edu/gosvm/internal/svm"
 )
 
@@ -62,6 +63,8 @@ func main() {
 	functionRe := flag.String("function-re", "", "regular expression to select the functions; empty matches all")
 	limit := flag.Int("limit", defaultLimit, "maximum number of scheduler polls")
 	seed := flag.Uint64("seed", defaultSeed, "random seed")
+	lightCheckRlimit := flag.Uint("light-check-rlimit", smt.LightCheckRlimitDefault, "Z3 rlimit for light checks")
+	heavyCheckRlimit := flag.Uint("heavy-check-rlimit", smt.HeavyCheckRlimitDefault, "Z3 rlimit for heavy checks")
 	utPath := flag.String("ut-path", defaultUTPath, "path to write the generated test file; 'auto' picks it near input")
 	printSSA := flag.Bool("print-ssa", false, "print SSA to stderr")
 	printSMT := flag.Bool("print-smt", false, "print SMT to stderr")
@@ -73,12 +76,14 @@ func main() {
 	path := FlagPath()
 
 	svm.Go(&svm.Input{
-		Text:       ParseText(path),
-		Path:       path,
-		FunctionRe: regexp.MustCompile(*functionRe),
-		Limit:      *limit,
-		Seed:       *seed,
-		PrintSSA:   *printSSA,
+		Text:             ParseText(path),
+		Path:             path,
+		FunctionRe:       regexp.MustCompile(*functionRe),
+		Limit:            *limit,
+		Seed:             *seed,
+		LightCheckRlimit: *lightCheckRlimit,
+		HeavyCheckRlimit: *heavyCheckRlimit,
+		PrintSSA:         *printSSA,
 		LogConf: svm.LogConfig{
 			PrintSMT:             *printSMT,
 			PrintPath:            *printPath,
