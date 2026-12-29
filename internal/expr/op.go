@@ -1,4 +1,4 @@
-package gosmt
+package expr
 
 import (
 	"go/constant"

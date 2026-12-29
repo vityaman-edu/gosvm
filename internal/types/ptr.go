@@ -1,6 +1,7 @@
 package types
 
 import (
+	"errors"
 	"fmt"
 	"go/types"
 	"strings"
@@ -10,6 +11,12 @@ import (
 
 const addrPrefix = "ptr_"
 
+var (
+	ErrSortNotUninterpreted = errors.New("sort is not uninterpreted")
+	ErrSortNotPointer       = errors.New("sort is not ptr")
+	ErrTypeNotSupported     = errors.New("type is not supported")
+)
+
 type TypeKey string
 
 func (key TypeKey) ToPtr() TypeKey {
@@ -17,15 +24,15 @@ func (key TypeKey) ToPtr() TypeKey {
 }
 
 func GetElemTypeKey(v z3.Value) (TypeKey, error) {
-	s := v.Sort()
+	sort := v.Sort()
 
-	if s.Kind() != z3.KindUninterpreted {
-		return "", fmt.Errorf("sort %s is not uninterpreted", s)
+	if sort.Kind() != z3.KindUninterpreted {
+		return "", fmt.Errorf("%w: %s", ErrSortNotUninterpreted, sort)
 	}
 
-	name := s.String()
+	name := sort.String()
 	if !strings.HasPrefix(name, addrPrefix) {
-		return "", fmt.Errorf("sort %s is not ptr", s)
+		return "", fmt.Errorf("%w: %s", ErrSortNotPointer, sort)
 	}
 
 	name = strings.TrimPrefix(name, addrPrefix)
@@ -33,56 +40,20 @@ func GetElemTypeKey(v z3.Value) (TypeKey, error) {
 	return TypeKey(name), nil
 }
 
-func ToTypeKey(t types.Type) (TypeKey, error) {
-	switch t := t.(type) {
+func ToTypeKey(typ types.Type) (TypeKey, error) {
+	switch typ := typ.(type) {
 	case *types.Basic:
-		return TypeKey(t.Name()), nil
+		return TypeKey(typ.Name()), nil
 
 	case *types.Pointer:
-		name, err := ToTypeKey(t.Elem())
+		key, err := ToTypeKey(typ.Elem())
 		if err != nil {
 			return "", err
 		}
 
-		return name.ToPtr(), nil
-
-	case *types.Struct:
-		return "", fmt.Errorf("type struct %s not supported", t)
-
-	case *types.Slice:
-		return "", fmt.Errorf("type slice %s not supported", t)
-
-	case *types.Array:
-		return "", fmt.Errorf("type array %s not supported", t)
-
-	case *types.Map:
-		return "", fmt.Errorf("type map %s not supported", t)
-
-	case *types.Chan:
-		return "", fmt.Errorf("type chan %s not supported", t)
-
-	case *types.Signature:
-		return "", fmt.Errorf("type signature %s not supported", t)
-
-	case *types.Interface:
-		return "", fmt.Errorf("type interface %s not supported", t)
-
-	case *types.Named:
-		return "", fmt.Errorf("type named %s not supported", t)
-
-	case *types.Alias:
-		return "", fmt.Errorf("type alias %s not supported", t)
-
-	case *types.TypeParam:
-		return "", fmt.Errorf("type type param %s not supported", t)
-
-	case *types.Tuple:
-		return "", fmt.Errorf("type tuple %s not supported", t)
-
-	case *types.Union:
-		return "", fmt.Errorf("type union %s not supported", t)
+		return key.ToPtr(), nil
 
 	default:
-		panic("unexpected go type")
+		return "", fmt.Errorf("%w: %s", ErrTypeNotSupported, typ)
 	}
 }

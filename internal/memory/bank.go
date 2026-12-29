@@ -1,6 +1,7 @@
 package memory
 
 import (
+	"errors"
 	"fmt"
 	"go/types"
 	"maps"
@@ -8,6 +9,8 @@ import (
 	"github.com/ebukreev/go-z3/z3"
 	"github.com/vityaman-edu/gosvm/internal/smt"
 )
+
+var ErrSortNotAllocated = errors.New("sort is not allocated")
 
 type Bank struct {
 	z3        TZ3
@@ -39,18 +42,19 @@ func (bank *Bank) Condition() z3.Bool {
 	for _, distincts := range bank.distincts {
 		v.And(bank.z3.Ctx.Distinct(distincts...))
 	}
+
 	return v
 }
 
-func (bank *Bank) Alloc(t types.Type) (z3.Value, error) {
-	key, err := bank.getTypeKey(t)
+func (bank *Bank) Alloc(typ types.Type) (z3.Value, error) {
+	key, err := ToTypeKey(typ)
 	if err != nil {
-		return nil, nil
+		return nil, err
 	}
 
-	bank.sorts[key], err = bank.z3.Sort(t)
+	bank.sorts[key], err = bank.z3.Sort(typ)
 	if err != nil {
-		return nil, nil
+		return nil, err
 	}
 
 	sort := bank.z3.PtrSort(key)
@@ -90,18 +94,9 @@ func (bank *Bank) Store(addr, val z3.Value) error {
 	return nil
 }
 
-func (bank *Bank) getTypeKey(t types.Type) (TypeKey, error) {
-	key, err := ToTypeKey(t)
-	if err != nil {
-		return "", nil
-	}
-
-	return key, nil
-}
-
 func (bank *Bank) getSegment(key TypeKey) (z3.Array, error) {
-	arr, ok := bank.segments[key]
-	if ok {
+	arr, found := bank.segments[key]
+	if found {
 		return arr, nil
 	}
 
@@ -109,7 +104,7 @@ func (bank *Bank) getSegment(key TypeKey) (z3.Array, error) {
 
 	codom, ok := bank.sorts[key]
 	if !ok {
-		return z3.Array{}, fmt.Errorf("unknown sort of %s", key)
+		return z3.Array{}, fmt.Errorf("%w: %s", ErrSortNotAllocated, key)
 	}
 
 	fresh := bank.z3.Ctx.FreshConst("nil", codom)

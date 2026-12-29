@@ -3,16 +3,16 @@ package interpreter
 import (
 	"github.com/ebukreev/go-z3/z3"
 	"github.com/vityaman-edu/gosvm/internal/event"
-	gosmt "github.com/vityaman-edu/gosvm/internal/expr" // TODO replace `gosmt.` with `expr.` usages
+	"github.com/vityaman-edu/gosvm/internal/expr"
 	gossa "golang.org/x/tools/go/ssa"
 )
 
 type Interpreter struct {
 	observer Observer
-	z3       gosmt.Z3
+	z3       expr.Z3
 }
 
-func New(solver gosmt.Z3, observer Observer) *Interpreter {
+func New(solver expr.Z3, observer Observer) *Interpreter {
 	return &Interpreter{
 		observer: observer,
 		z3:       solver,

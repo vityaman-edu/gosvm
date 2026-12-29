@@ -1,4 +1,4 @@
-package gosmt
+package expr
 
 import (
 	"github.com/ebukreev/go-z3/z3"

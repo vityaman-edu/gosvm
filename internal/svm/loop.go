@@ -5,7 +5,7 @@ import (
 	"math/rand/v2"
 
 	"github.com/vityaman-edu/gosvm/internal/event"
-	gosmt "github.com/vityaman-edu/gosvm/internal/expr" // TODO: replace `gosmt.` usages with `expr.`
+	"github.com/vityaman-edu/gosvm/internal/expr"
 	"github.com/vityaman-edu/gosvm/internal/interpreter"
 	"github.com/vityaman-edu/gosvm/internal/scheduler"
 	"github.com/vityaman-edu/gosvm/internal/smt"
@@ -25,7 +25,7 @@ type loopInput struct {
 }
 
 func loop(input loopInput) ut.TestSuite {
-	solver := gosmt.Z3{Z3: newZ3(&input)}
+	solver := expr.Z3{Z3: newZ3(&input)}
 
 	logging := &LogObserver{f: input.FileSet, conf: input.LogConf}
 	testing := &ut.UTObserver{Suite: ut.TestSuite{
@@ -69,7 +69,7 @@ func loop(input loopInput) ut.TestSuite {
 	return testing.Suite
 }
 
-func entrypoint(function ssa.Function, solver gosmt.Z3) *State {
+func entrypoint(function ssa.Function, solver expr.Z3) *State {
 	entry := state.Entrypoint(function.Entry(), solver.Z3)
 
 	for _, param := range function.Go.Params {
