@@ -1,13 +1,13 @@
 package main
 
-func testPhi(y int) {
+func testPhi(r int) {
 	a, b := 1, 2
 	for i := 0; i < 1; i++ {
 		a, b = b, a
 	}
 
-	r := a*10 + b
-	if r == y {
+	y := a*10 + b
+	if y == r {
 		panic("expect")
 	}
 }

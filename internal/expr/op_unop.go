@@ -9,6 +9,10 @@ import (
 )
 
 func (z Z3) translateUnOp(unop *gossa.UnOp, symbols Symbols) (z3.Value, error) {
+	if unop.Op == token.MUL { // dereference
+		return z.translateResolved(unop, symbols)
+	}
+
 	operand, err := z.TranslateValue(unop.X, symbols)
 	if err != nil {
 		return nil, err

@@ -1,13 +1,10 @@
 package main
 
-func debug(y int) {
-	a, b := 1, 2
-	for i := 0; i < 1; i++ {
-		a, b = b, a
-	}
+func debug(r int) {
+	x := 1
+	y := &x
 
-	r := a*10 + b
-	if r == y {
+	if *y == r {
 		panic("expect")
 	}
 }

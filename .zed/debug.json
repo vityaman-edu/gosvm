@@ -10,6 +10,8 @@
       "debug",
       "-print-ssa",
       "-print-path",
+      "-ut-path",
+      "/dev/stderr",
       "internal/examples/debug/test_functions.go",
     ],
   },

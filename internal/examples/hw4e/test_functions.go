@@ -1,21 +1,30 @@
 package main
 
-func testLocalVal() int {
+func testLocalVal(r int) {
 	x := 1
 	y := x
-	return y
+
+	if y == r {
+		panic("expect")
+	}
 }
 
-func testLocalRef() int {
+func testLocalRef(r int) {
 	x := 1
 	y := &x
-	return *y
+
+	if *y == r {
+		panic("expect")
+	}
 }
 
-func testLocalEsc() *int {
+func testLocalEsc(r int) {
 	x := 1
 	y := &x
-	return y
+
+	if *y == r {
+		panic("expect")
+	}
 }
 
 func main() {
