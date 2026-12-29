@@ -4,16 +4,21 @@ import (
 	"go/types"
 
 	"github.com/vityaman-edu/gosvm/internal/event"
+	"github.com/vityaman-edu/gosvm/internal/memory"
 	gossa "golang.org/x/tools/go/ssa"
 )
 
 func (interp *Interpreter) interpretAlloc(state *State, instr *gossa.Alloc) []*State {
+	if err := state.Memory.Register(instr.Type()); err != nil {
+		return interp.unsupported(state)
+	}
+
 	typ, ok := instr.Type().Underlying().(*types.Pointer)
 	if !ok {
 		return interp.unsupported(state)
 	}
 
-	addr, err := state.Memory.Alloc(typ.Elem())
+	addr, err := state.Memory.Allocate(typ.Elem())
 	if err != nil {
 		return interp.unsupported(state)
 	}
@@ -24,6 +29,10 @@ func (interp *Interpreter) interpretAlloc(state *State, instr *gossa.Alloc) []*S
 }
 
 func (interp *Interpreter) interpretLoad(state *State, instr *gossa.UnOp) []*State {
+	if err := state.Memory.Register(instr.Type()); err != nil {
+		return interp.unsupported(state)
+	}
+
 	addr, err := interp.translateValue(state, instr.X)
 	if err != nil {
 		return interp.unsupported(state)
@@ -40,6 +49,10 @@ func (interp *Interpreter) interpretLoad(state *State, instr *gossa.UnOp) []*Sta
 }
 
 func (interp *Interpreter) interpretStore(state *State, instr *gossa.Store) []*State {
+	if err := state.Memory.Register(instr.Addr.Type()); err != nil {
+		return interp.unsupported(state)
+	}
+
 	addr, err := interp.translateValue(state, instr.Addr)
 	if err != nil {
 		return interp.unsupported(state)
@@ -72,8 +85,32 @@ func (interp *Interpreter) interpretField(state *State, _ *gossa.Field) []*State
 	return interp.unsupported(state)
 }
 
-func (interp *Interpreter) interpretFieldAddr(state *State, _ *gossa.FieldAddr) []*State {
-	return interp.unsupported(state)
+func (interp *Interpreter) interpretFieldAddr(state *State, instr *gossa.FieldAddr) []*State {
+	if err := state.Memory.Register(instr.X.Type()); err != nil {
+		return interp.unsupported(state)
+	}
+
+	// TODO: refactor it
+	structT, ok := instr.X.Type().Underlying().(*types.Pointer).Elem().(*types.Named).Underlying().(*types.Struct)
+	if !ok {
+		return interp.unsupported(state)
+	}
+
+	field := structT.Field(instr.Field)
+
+	structP, err := interp.translateValue(state, instr.X)
+	if err != nil {
+		return interp.unsupported(state)
+	}
+
+	fieldP, err := state.Memory.FieldAddr(structP, memory.FieldName(field.Name()))
+	if err != nil {
+		return interp.unsupported(state)
+	}
+
+	interp.store(state, instr, fieldP)
+
+	return interp.next(state)
 }
 
 func (interp *Interpreter) interpretIndex(state *State, _ *gossa.Index) []*State {

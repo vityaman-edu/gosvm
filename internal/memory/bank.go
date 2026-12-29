@@ -1,114 +1,239 @@
 package memory
 
 import (
-	"errors"
 	"fmt"
-	"go/types"
+	gotypes "go/types"
 	"maps"
+	"slices"
 
 	"github.com/ebukreev/go-z3/z3"
-	"github.com/vityaman-edu/gosvm/internal/smt"
+	"github.com/vityaman-edu/gosvm/internal/types"
+	"golang.org/x/tools/go/types/typeutil"
 )
 
-var ErrSortNotAllocated = errors.New("sort is not allocated")
-
+// TODO: Struct value copy
+// TODO(vityaman): add constraint when store or load != nil
 type Bank struct {
-	z3        TZ3
-	sorts     map[TypeKey]z3.Sort
-	distincts map[TypeKey][]z3.Value
-	segments  map[TypeKey]z3.Array
+	z3 *types.Z3
+
+	keys typeutil.Map // types.Key
+
+	nils    map[types.Key]z3.Value
+	freshes map[types.Key][]z3.Value
+
+	segments map[types.Key]z3.Array // array : ptr_<key> -> <key>
+
+	fields map[types.Key]map[FieldName]z3.Array // array : ptr_<key> -> ptr_<field_key>
 }
 
-func New(solver *smt.Z3) *Bank {
+func New(solver *types.Z3) *Bank {
 	return &Bank{
-		z3:        TZ3{Z3: solver},
-		sorts:     make(map[TypeKey]z3.Sort),
-		distincts: make(map[TypeKey][]z3.Value),
-		segments:  make(map[TypeKey]z3.Array),
+		z3:       solver,
+		keys:     typeutil.Map{},
+		freshes:  make(map[types.Key][]z3.Value),
+		nils:     make(map[types.Key]z3.Value),
+		segments: make(map[types.Key]z3.Array),
+		fields:   make(map[types.Key]map[FieldName]z3.Array),
 	}
 }
 
 func (bank *Bank) Clone() *Bank {
 	return &Bank{
-		z3:        bank.z3,
-		sorts:     maps.Clone(bank.sorts),
-		distincts: maps.Clone(bank.distincts),
-		segments:  maps.Clone(bank.segments),
+		z3:   bank.z3,
+		keys: bank.keys, // it is okay to share
+		freshes: func() map[types.Key][]z3.Value {
+			xs := make(map[types.Key][]z3.Value, len(bank.freshes))
+			for k, v := range bank.freshes {
+				xs[k] = slices.Clone(v)
+			}
+			return xs
+		}(),
+		nils:     maps.Clone(bank.nils),
+		segments: maps.Clone(bank.segments),
+		fields: func() map[types.Key]map[FieldName]z3.Array {
+			xs := make(map[types.Key]map[FieldName]z3.Array, len(bank.fields))
+			for k, v := range bank.fields {
+				xs[k] = maps.Clone(v)
+			}
+			return xs
+		}(),
 	}
 }
 
 func (bank *Bank) Condition() z3.Bool {
 	v := bank.z3.Bool(true)
-	for _, distincts := range bank.distincts {
-		v.And(bank.z3.Ctx.Distinct(distincts...))
+	for _, distincts := range bank.freshes {
+		v = v.And(bank.z3.Ctx.Distinct(distincts...))
 	}
 
 	return v
 }
 
-func (bank *Bank) Alloc(typ types.Type) (z3.Value, error) {
-	key, err := ToTypeKey(typ)
-	if err != nil {
-		return nil, err
+func (bank *Bank) Register(typ gotypes.Type) error {
+	if key := bank.keys.At(typ); key != nil {
+		return nil
 	}
 
-	bank.sorts[key], err = bank.z3.Sort(typ)
-	if err != nil {
-		return nil, err
-	}
-
-	sort := bank.z3.PtrSort(key)
-	addr := bank.z3.Ctx.FreshConst("alloc", sort)
-	bank.distincts[key] = append(bank.distincts[key], addr)
-
-	return addr, nil
-}
-
-func (bank *Bank) Load(addr z3.Value) (z3.Value, error) {
-	key, err := GetElemTypeKey(addr)
-	if err != nil {
-		return nil, err
-	}
-
-	arr, err := bank.getSegment(key)
-	if err != nil {
-		return nil, err
-	}
-
-	return arr.Select(addr), nil
-}
-
-func (bank *Bank) Store(addr, val z3.Value) error {
-	key, err := GetElemTypeKey(addr)
+	key, err := types.ToKey(typ)
 	if err != nil {
 		return err
 	}
 
-	arr, err := bank.getSegment(key)
+	bank.keys.Set(typ, key)
+
+	return bank.register(typ, key)
+}
+
+func (bank *Bank) Allocate(typ gotypes.Type) (z3.Value, error) {
+	key, err := bank.typeKey(typ)
+	if err != nil {
+		return nil, err
+	}
+
+	return bank.allocate(typ, key)
+}
+
+func (bank *Bank) Nil(typ gotypes.Type) (z3.Value, error) {
+	key, err := bank.typeKey(typ)
+	if err != nil {
+		return nil, err
+	}
+
+	null, ok := bank.nils[key]
+	if !ok {
+		return nil, fmt.Errorf("nil: no nil for type %s", typ)
+	}
+
+	return null, nil
+}
+
+func (bank *Bank) Load(ptr z3.Value) (z3.Value, error) {
+	// TODO: assume ptr not null
+
+	key, err := ptrKey(ptr)
+	if err != nil {
+		return nil, err
+	}
+
+	arr, ok := bank.segments[key]
+	if !ok {
+		return nil, fmt.Errorf("load: no segment for %s", key)
+	}
+
+	return arr.Select(ptr), nil
+}
+
+func (bank *Bank) Store(ptr, val z3.Value) error {
+	// TODO: assume ptr not null
+
+	key, err := ptrKey(ptr)
 	if err != nil {
 		return err
 	}
 
-	bank.segments[key] = arr.Store(addr, val)
+	arr, ok := bank.segments[key]
+	if !ok {
+		return fmt.Errorf("store: no segment for %s", key)
+	}
+
+	arr = arr.Store(ptr, val)
+
+	bank.segments[key] = arr
 
 	return nil
 }
 
-func (bank *Bank) getSegment(key TypeKey) (z3.Array, error) {
-	arr, found := bank.segments[key]
-	if found {
-		return arr, nil
+func (bank *Bank) FieldAddr(ptr z3.Value, field FieldName) (z3.Value, error) {
+	// TODO: assume ptr not null
+
+	key, err := ptrKey(ptr)
+	if err != nil {
+		return nil, err
 	}
 
-	dom := bank.z3.PtrSort(key)
-
-	codom, ok := bank.sorts[key]
+	fields, ok := bank.fields[key]
 	if !ok {
-		return z3.Array{}, fmt.Errorf("%w: %s", ErrSortNotAllocated, key)
+		return nil, fmt.Errorf("fieladdr: no fields for %s", key)
 	}
 
-	fresh := bank.z3.Ctx.FreshConst("nil", codom)
-	arr = bank.z3.Ctx.ConstArray(dom, fresh)
+	arr, ok := fields[field]
+	if !ok {
+		return nil, fmt.Errorf("fieladdr: no arr for %s field %s", key, field)
+	}
 
-	return arr, nil
+	return arr.Select(ptr), nil
+}
+
+func (bank *Bank) register(typ gotypes.Type, key types.Key) error {
+	switch typ := typ.(type) {
+	case *gotypes.Basic:
+		return bank.registerBasic(typ, key)
+	case *gotypes.Pointer:
+		return bank.registerPointer(typ, key)
+	case *gotypes.Struct:
+		return bank.registerStruct(typ, key)
+	case *gotypes.Named:
+		return bank.registerNamed(typ, key)
+	default:
+		return fmt.Errorf("register: unsupported go type %s", typ)
+	}
+}
+
+func (bank *Bank) allocate(typ gotypes.Type, key types.Key) (z3.Value, error) {
+	switch typ := typ.(type) {
+	case *gotypes.Basic:
+		return bank.allocateBasic(typ, key)
+	case *gotypes.Pointer:
+		return bank.allocatePointer(typ, key)
+	case *gotypes.Struct:
+		return bank.allocateStruct(typ, key)
+	case *gotypes.Named:
+		return bank.allocateNamed(typ, key)
+	default:
+		return nil, fmt.Errorf("allocate: unsupported go type %s", typ)
+	}
+}
+
+func (bank *Bank) undefined(typ gotypes.Type, key types.Key) (z3.Value, error) {
+	switch typ := typ.(type) {
+	case *gotypes.Basic:
+		return bank.undefinedBasic(typ, key)
+	case *gotypes.Pointer:
+		return bank.undefinedPointer(typ, key)
+	case *gotypes.Struct:
+		return nil, fmt.Errorf("undefined: undefined for struct is undefined %s", typ)
+	case *gotypes.Named:
+		return bank.undefinedNamed(typ, key)
+	default:
+		return nil, fmt.Errorf("undefined: unsupported go type %s", typ)
+	}
+}
+
+func (bank *Bank) typeKey(typ gotypes.Type) (types.Key, error) {
+	erased := bank.keys.At(typ)
+	if erased == nil {
+		return "", fmt.Errorf("key: unregistered type %s", typ)
+	}
+
+	key, ok := erased.(types.Key)
+	if !ok {
+		return "", fmt.Errorf("key: unexpected type key in bank %s", typ)
+	}
+
+	return key, nil
+}
+
+func ptrKey(ptr z3.Value) (types.Key, error) {
+	sort := ptr.Sort()
+
+	if sort.Kind() != z3.KindUninterpreted {
+		return "", fmt.Errorf("ptr key: expected uninterpreted, got %s", sort)
+	}
+
+	underlying, err := types.Key(sort.String()).Elem()
+	if err != nil {
+		return "", err
+	}
+
+	return underlying, nil
 }

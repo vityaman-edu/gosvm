@@ -2,13 +2,13 @@ package expr
 
 import (
 	"github.com/ebukreev/go-z3/z3"
-	"github.com/vityaman-edu/gosvm/internal/smt"
 	"github.com/vityaman-edu/gosvm/internal/ssa"
+	"github.com/vityaman-edu/gosvm/internal/types"
 	gossa "golang.org/x/tools/go/ssa"
 )
 
 type Z3 struct {
-	*smt.Z3
+	*types.Z3
 }
 
 //nolint:cyclop,gocyclo,funlen // Each SSA value type dispatches to its own handler.

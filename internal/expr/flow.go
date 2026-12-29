@@ -23,7 +23,7 @@ func (z Z3) translateParameter(parameter *gossa.Parameter, symbols Symbols) (z3.
 		return cached, nil
 	}
 
-	sort, err := TZ3{Z3: z.Z3}.Sort(parameter.Type())
+	sort, err := z.Sort(parameter.Type())
 	if err != nil {
 		return nil, err
 	}

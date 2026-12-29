@@ -18,8 +18,8 @@ func (Z3) translateField(v *gossa.Field, _ Symbols) (z3.Value, error) {
 	return nil, ssa.ErrorVf("Field is not supported", v)
 }
 
-func (Z3) translateFieldAddr(v *gossa.FieldAddr, _ Symbols) (z3.Value, error) {
-	return nil, ssa.ErrorVf("FieldAddr is not supported", v)
+func (z Z3) translateFieldAddr(v *gossa.FieldAddr, symbols Symbols) (z3.Value, error) {
+	return z.translateResolved(v, symbols)
 }
 
 func (Z3) translateIndex(v *gossa.Index, _ Symbols) (z3.Value, error) {

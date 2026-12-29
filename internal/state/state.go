@@ -3,7 +3,7 @@ package state
 import (
 	"github.com/ebukreev/go-z3/z3"
 	"github.com/vityaman-edu/gosvm/internal/memory"
-	"github.com/vityaman-edu/gosvm/internal/smt"
+	"github.com/vityaman-edu/gosvm/internal/types"
 	"golang.org/x/tools/go/ssa"
 )
 
@@ -18,7 +18,7 @@ type State struct {
 	PC     z3.Bool // Path Condition
 }
 
-func Entrypoint(entry *ssa.BasicBlock, solver *smt.Z3) *State {
+func Entrypoint(entry *ssa.BasicBlock, solver *types.Z3) *State {
 	return &State{
 		Parent: nil,
 		Caller: nil,

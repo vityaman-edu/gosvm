@@ -1,0 +1,63 @@
+package memory
+
+import (
+	gotypes "go/types"
+
+	"github.com/ebukreev/go-z3/z3"
+	"github.com/vityaman-edu/gosvm/internal/types"
+)
+
+type FieldName string
+
+func (bank *Bank) registerStruct(typ *gotypes.Struct, key types.Key) error {
+	for f := range typ.Fields() {
+		if err := bank.Register(f.Type()); err != nil {
+			return err
+		}
+	}
+
+	bank.nils[key] = bank.allocatePtr("nil", key)
+
+	dom := bank.z3.SortPtr(key)
+
+	fields := make(map[FieldName]z3.Array)
+	for f := range typ.Fields() {
+		name := FieldName(f.Name())
+
+		typ := f.Type()
+		key := bank.keys.At(typ).(types.Key)
+
+		undefined, err := bank.undefined(gotypes.NewPointer(typ), key.Ptr())
+		if err != nil {
+			return err
+		}
+
+		fields[name] = bank.z3.Ctx.ConstArray(dom, undefined)
+	}
+
+	bank.fields[key] = fields
+
+	return nil
+}
+
+func (bank *Bank) allocateStruct(typ *gotypes.Struct, key types.Key) (z3.Value, error) {
+	receiver := bank.allocatePtr("alloc", key)
+
+	fields := bank.fields[key]
+
+	for field := range typ.Fields() {
+		typ := field.Type()
+
+		ptr, err := bank.Allocate(typ)
+		if err != nil {
+			return nil, err
+		}
+
+		name := FieldName(field.Name())
+
+		// exception unsafe, unlucky :o)
+		fields[name] = fields[name].Store(receiver, ptr)
+	}
+
+	return receiver, nil
+}
