@@ -12,12 +12,10 @@ type UTObserver struct {
 
 func (o *UTObserver) OnTermination(term event.TerminationEvent) {
 	switch term.Kind {
-	case event.TerminationExit:
+	case event.TerminationExit,
+		event.TerminationPanic,
+		event.TerminationUnsupported:
 		// accept
-	case event.TerminationPanic:
-		// accept
-	case event.TerminationUnsupported:
-		return
 	case event.TerminationUnsat:
 		return
 	case event.TerminationInterrupted:
@@ -52,7 +50,7 @@ func (o *UTObserver) OnSsaInstr(_ event.SsaInstrEvent) {
 }
 
 func (o *UTObserver) OnSAT(sat smt.Sat, term event.TerminationEvent) {
-	test := TestCase{Args: nil, IsPanic: term.Kind == event.TerminationPanic}
+	test := TestCase{Args: nil, PanicSafety: panicSafety(term.Kind)}
 
 	for _, param := range o.Suite.Function.Go.Params {
 		z3v, ok := term.State.Locals.Get(param)
@@ -68,4 +66,15 @@ func (o *UTObserver) OnSAT(sat smt.Sat, term event.TerminationEvent) {
 	}
 
 	o.Suite.Cases = append(o.Suite.Cases, test)
+}
+
+func panicSafety(kind event.TerminationKind) TestPanicSafety {
+	switch kind {
+	case event.TerminationPanic:
+		return TestPanicUnsafe
+	case event.TerminationUnsupported:
+		return TestPanicUnknown
+	default:
+		return TestPanicSafe
+	}
 }

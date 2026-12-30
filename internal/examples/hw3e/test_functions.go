@@ -20,6 +20,16 @@ func h(x, y int) int {
 	}
 }
 
+func k(x int) int {
+	if x > 0 {
+		ch := make(chan int, 1)
+		ch <- x
+		return <-ch
+	}
+
+	return 0
+}
+
 func main() {
 	f(1, 2)
 }

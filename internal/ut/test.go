@@ -4,6 +4,14 @@ import (
 	"github.com/vityaman-edu/gosvm/internal/ssa"
 )
 
+type TestPanicSafety int
+
+const (
+	TestPanicSafe TestPanicSafety = iota
+	TestPanicUnsafe
+	TestPanicUnknown
+)
+
 type TestFile struct {
 	Package ssa.Package
 	Suites  []TestSuite
@@ -15,8 +23,8 @@ type TestSuite struct {
 }
 
 type TestCase struct {
-	Args    []Argument
-	IsPanic bool
+	Args        []Argument
+	PanicSafety TestPanicSafety
 }
 
 type Argument struct {

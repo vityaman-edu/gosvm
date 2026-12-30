@@ -49,9 +49,7 @@ func (f TestFile) writeFile(buf *bytes.Buffer) {
 		fmt.Fprintln(buf)
 	}
 
-	if f.hasPanic() {
-		f.writeExpectPanic(buf)
-	}
+	f.writePanicHelpers(buf)
 }
 
 func (f TestFile) needsMath() bool {
@@ -68,10 +66,10 @@ func (f TestFile) needsMath() bool {
 	return false
 }
 
-func (f TestFile) hasPanic() bool {
+func (f TestFile) hasPanicSafety(safety TestPanicSafety) bool {
 	for _, suite := range f.Suites {
 		for _, testCase := range suite.Cases {
-			if testCase.IsPanic {
+			if testCase.PanicSafety == safety {
 				return true
 			}
 		}
@@ -80,12 +78,33 @@ func (f TestFile) hasPanic() bool {
 	return false
 }
 
+func (f TestFile) writePanicHelpers(buf *bytes.Buffer) {
+	if f.hasPanicSafety(TestPanicUnsafe) {
+		f.writeExpectPanic(buf)
+		fmt.Fprintln(buf)
+	}
+
+	if f.hasPanicSafety(TestPanicUnknown) {
+		f.writeRecoverPanic(buf)
+	}
+}
+
 func (f TestFile) writeExpectPanic(buf *bytes.Buffer) {
 	fmt.Fprintln(buf, "func expectPanic(t *testing.T, f func()) {")
 	fmt.Fprintln(buf, "defer func() {")
 	fmt.Fprintln(buf, "if r := recover(); r == nil {")
 	fmt.Fprintln(buf, `t.Errorf("expected panic")`)
 	fmt.Fprintln(buf, "}")
+	fmt.Fprintln(buf, "}()")
+	fmt.Fprintln(buf)
+	fmt.Fprintln(buf, "f()")
+	fmt.Fprintln(buf, "}")
+}
+
+func (f TestFile) writeRecoverPanic(buf *bytes.Buffer) {
+	fmt.Fprintln(buf, "func recoverPanic(f func()) {")
+	fmt.Fprintln(buf, "defer func() {")
+	fmt.Fprintln(buf, "recover()")
 	fmt.Fprintln(buf, "}()")
 	fmt.Fprintln(buf)
 	fmt.Fprintln(buf, "f()")
@@ -122,15 +141,26 @@ func (p TestSuite) writeCase(buf *bytes.Buffer, testCase TestCase) {
 		fmt.Fprintf(buf, "var %s %s = %s\n", param.Name(), param.Type().String(), arg.Value)
 	}
 
-	if testCase.IsPanic {
+	switch testCase.PanicSafety {
+	case TestPanicUnsafe:
 		fmt.Fprintln(buf, "expectPanic(t, func() {")
-		fmt.Fprintf(buf, "%s%s(%s)\n", discard(function.Signature.Results().Len()), function.Name(), p.args())
+		p.writeCall(buf)
 		fmt.Fprintln(buf, "})")
-	} else {
-		fmt.Fprintf(buf, "%s%s(%s)\n", discard(function.Signature.Results().Len()), function.Name(), p.args())
+	case TestPanicUnknown:
+		fmt.Fprintln(buf, "recoverPanic(func() {")
+		p.writeCall(buf)
+		fmt.Fprintln(buf, "})")
+	default:
+		p.writeCall(buf)
 	}
 
 	fmt.Fprintln(buf, "})")
+}
+
+func (p TestSuite) writeCall(buf *bytes.Buffer) {
+	function := p.Function.Go
+
+	fmt.Fprintf(buf, "%s%s(%s)\n", discard(function.Signature.Results().Len()), function.Name(), p.args())
 }
 
 func (p TestSuite) caseName(testCase TestCase) string {
@@ -146,15 +176,19 @@ func (p TestSuite) caseName(testCase TestCase) string {
 		name = "case"
 	}
 
-	if testCase.IsPanic {
+	switch testCase.PanicSafety {
+	case TestPanicSafe:
+	case TestPanicUnsafe:
 		name += "_panic"
+	case TestPanicUnknown:
+		name += "_unknown"
 	}
 
 	return name
 }
 
 func (c TestCase) param() string {
-	if c.IsPanic {
+	if c.PanicSafety == TestPanicUnsafe {
 		return "t"
 	}
 
