@@ -88,3 +88,16 @@ func (z *Z3) sortNamed(typ *types.Named) (z3.Sort, error) {
 func (z *Z3) SortPtr(key Key) z3.Sort {
 	return z.Ctx.UninterpretedSort(string(key.Ptr()))
 }
+
+func KeyPtr(sort z3.Sort) (Key, error) {
+	if sort.Kind() != z3.KindUninterpreted {
+		return "", fmt.Errorf("ptr key: expected uninterpreted, got %s", sort)
+	}
+
+	underlying, err := Key(sort.String()).Elem()
+	if err != nil {
+		return "", err
+	}
+
+	return underlying, nil
+}

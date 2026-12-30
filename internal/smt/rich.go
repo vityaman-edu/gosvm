@@ -18,6 +18,8 @@ func (z *Z3) SelfEqual(value z3.Value) z3.Bool {
 		return value.Eq(value)
 	case z3.Float:
 		return value.IEEEEq(value)
+	case z3.Uninterpreted:
+		return value.Eq(value)
 	default:
 		panic(fmt.Sprintf("unsupported parameter sort %s", value.Sort()))
 	}

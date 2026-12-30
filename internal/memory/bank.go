@@ -252,16 +252,5 @@ func (bank *Bank) typeKey(typ gotypes.Type) (types.Key, error) {
 }
 
 func ptrKey(ptr z3.Value) (types.Key, error) {
-	sort := ptr.Sort()
-
-	if sort.Kind() != z3.KindUninterpreted {
-		return "", fmt.Errorf("ptr key: expected uninterpreted, got %s", sort)
-	}
-
-	underlying, err := types.Key(sort.String()).Elem()
-	if err != nil {
-		return "", err
-	}
-
-	return underlying, nil
+	return types.KeyPtr(ptr.Sort())
 }
