@@ -9,7 +9,8 @@ import (
 )
 
 func (interp *Interpreter) interpretAlloc(state *State, instr *gossa.Alloc) []*State {
-	if err := state.Memory.Register(instr.Type()); err != nil {
+	err := state.Memory.Register(instr.Type())
+	if err != nil {
 		return interp.unsupported(state)
 	}
 
@@ -29,7 +30,8 @@ func (interp *Interpreter) interpretAlloc(state *State, instr *gossa.Alloc) []*S
 }
 
 func (interp *Interpreter) interpretLoad(state *State, instr *gossa.UnOp) []*State {
-	if err := state.Memory.Register(instr.X.Type()); err != nil {
+	err := state.Memory.Register(instr.X.Type())
+	if err != nil {
 		return interp.unsupported(state)
 	}
 
@@ -49,7 +51,8 @@ func (interp *Interpreter) interpretLoad(state *State, instr *gossa.UnOp) []*Sta
 }
 
 func (interp *Interpreter) interpretStore(state *State, instr *gossa.Store) []*State {
-	if err := state.Memory.Register(instr.Addr.Type()); err != nil {
+	err := state.Memory.Register(instr.Addr.Type())
+	if err != nil {
 		return interp.unsupported(state)
 	}
 
@@ -86,7 +89,8 @@ func (interp *Interpreter) interpretField(state *State, _ *gossa.Field) []*State
 }
 
 func (interp *Interpreter) interpretFieldAddr(state *State, instr *gossa.FieldAddr) []*State {
-	if err := state.Memory.Register(instr.X.Type()); err != nil {
+	err := state.Memory.Register(instr.X.Type())
+	if err != nil {
 		return interp.unsupported(state)
 	}
 

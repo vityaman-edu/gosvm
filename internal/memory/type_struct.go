@@ -11,7 +11,8 @@ type FieldName string
 
 func (bank *Bank) registerStruct(typ *gotypes.Struct, key types.Key) error {
 	for f := range typ.Fields() {
-		if err := bank.Register(f.Type()); err != nil {
+		err := bank.Register(f.Type())
+		if err != nil {
 			return err
 		}
 	}
@@ -21,13 +22,18 @@ func (bank *Bank) registerStruct(typ *gotypes.Struct, key types.Key) error {
 	dom := bank.z3.SortPtr(key)
 
 	fields := make(map[FieldName]z3.Array)
+
 	for f := range typ.Fields() {
 		name := FieldName(f.Name())
 
 		typ := f.Type()
-		key := bank.keys.At(typ).(types.Key)
 
-		undefined, err := bank.undefined(gotypes.NewPointer(typ), key.Ptr())
+		fieldKey, err := bank.typeKey(typ)
+		if err != nil {
+			return err
+		}
+
+		undefined, err := bank.undefined(gotypes.NewPointer(typ), fieldKey.Ptr())
 		if err != nil {
 			return err
 		}
@@ -68,7 +74,8 @@ func (bank *Bank) cloneStruct(typ *gotypes.Struct, key types.Key, src z3.Value) 
 		return nil, err
 	}
 
-	if err := bank.assignStruct(typ, dst, src); err != nil {
+	err = bank.assignStruct(typ, dst, src)
+	if err != nil {
 		return nil, err
 	}
 

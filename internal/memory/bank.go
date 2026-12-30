@@ -1,6 +1,7 @@
 package memory
 
 import (
+	"errors"
 	"fmt"
 	gotypes "go/types"
 	"maps"
@@ -16,7 +17,6 @@ import (
 type Bank struct {
 	z3 *types.Z3
 
-	keys typeutil.Map // types.Key
 	typs map[types.Key]gotypes.Type
 
 	nils    map[types.Key]z3.Value
@@ -25,7 +25,21 @@ type Bank struct {
 	segments map[types.Key]z3.Array // array : ptr_<key> -> <key>
 
 	fields map[types.Key]map[FieldName]z3.Array // array : ptr_<key> -> ptr_<field_key>
+
+	keys typeutil.Map // types.Key
 }
+
+var (
+	ErrNoNilForType       = errors.New("no nil for type")
+	ErrNoTypeFor          = errors.New("no type for")
+	ErrNoSegmentFor       = errors.New("no segment for")
+	ErrNoFieldsFor        = errors.New("no fields for")
+	ErrNoArrayFor         = errors.New("no array for")
+	ErrUnsupportedGoType  = errors.New("unsupported go type")
+	ErrUndefinedForStruct = errors.New("undefined for struct is undefined")
+	ErrUnregisteredType   = errors.New("unregistered type")
+	ErrUnexpectedTypeKey  = errors.New("unexpected type key in bank")
+)
 
 func New(solver *types.Z3) *Bank {
 	return &Bank{
@@ -44,9 +58,11 @@ func (bank *Bank) Clone() *Bank {
 		z3: bank.z3,
 		keys: func() typeutil.Map {
 			clone := typeutil.Map{}
+
 			bank.keys.Iterate(func(typ gotypes.Type, key any) {
 				clone.Set(typ, key)
 			})
+
 			return clone
 		}(),
 		typs: maps.Clone(bank.typs),
@@ -55,6 +71,7 @@ func (bank *Bank) Clone() *Bank {
 			for k, v := range bank.freshes {
 				xs[k] = slices.Clone(v)
 			}
+
 			return xs
 		}(),
 		nils:     maps.Clone(bank.nils),
@@ -64,6 +81,7 @@ func (bank *Bank) Clone() *Bank {
 			for k, v := range bank.fields {
 				xs[k] = maps.Clone(v)
 			}
+
 			return xs
 		}(),
 	}
@@ -111,7 +129,7 @@ func (bank *Bank) Nil(typ gotypes.Type) (z3.Value, error) {
 
 	null, ok := bank.nils[key]
 	if !ok {
-		return nil, fmt.Errorf("nil: no nil for type %s", typ)
+		return nil, fmt.Errorf("nil: %w %s", ErrNoNilForType, typ)
 	}
 
 	return null, nil
@@ -119,24 +137,23 @@ func (bank *Bank) Nil(typ gotypes.Type) (z3.Value, error) {
 
 func (bank *Bank) Load(ptr z3.Value) (z3.Value, error) {
 	// TODO: assume ptr not null
-
 	key, err := ptrKey(ptr)
 	if err != nil {
 		return nil, err
 	}
 
-	typ, ok := bank.typs[key]
-	if !ok {
-		return nil, fmt.Errorf("load: no type for %s", key)
+	typ, found := bank.typs[key]
+	if !found {
+		return nil, fmt.Errorf("load: %w %s", ErrNoTypeFor, key)
 	}
 
-	if typ, ok := typ.Underlying().(*gotypes.Struct); ok {
-		return bank.cloneStruct(typ, key, ptr)
+	if structTyp, isStruct := typ.Underlying().(*gotypes.Struct); isStruct {
+		return bank.cloneStruct(structTyp, key, ptr)
 	}
 
-	arr, ok := bank.segments[key]
-	if !ok {
-		return nil, fmt.Errorf("load: no segment for %s", key)
+	arr, found := bank.segments[key]
+	if !found {
+		return nil, fmt.Errorf("load: %w %s", ErrNoSegmentFor, key)
 	}
 
 	return arr.Select(ptr), nil
@@ -144,24 +161,23 @@ func (bank *Bank) Load(ptr z3.Value) (z3.Value, error) {
 
 func (bank *Bank) Store(ptr, val z3.Value) error {
 	// TODO: assume ptr not null
-
 	key, err := ptrKey(ptr)
 	if err != nil {
 		return err
 	}
 
-	typ, ok := bank.typs[key]
-	if !ok {
-		return fmt.Errorf("store: no type for %s", key)
+	typ, found := bank.typs[key]
+	if !found {
+		return fmt.Errorf("store: %w %s", ErrNoTypeFor, key)
 	}
 
-	if typ, ok := typ.Underlying().(*gotypes.Struct); ok {
-		return bank.assignStruct(typ, ptr, val)
+	if structTyp, isStruct := typ.Underlying().(*gotypes.Struct); isStruct {
+		return bank.assignStruct(structTyp, ptr, val)
 	}
 
-	arr, ok := bank.segments[key]
-	if !ok {
-		return fmt.Errorf("store: no segment for %s", key)
+	arr, found := bank.segments[key]
+	if !found {
+		return fmt.Errorf("store: %w %s", ErrNoSegmentFor, key)
 	}
 
 	arr = arr.Store(ptr, val)
@@ -173,20 +189,19 @@ func (bank *Bank) Store(ptr, val z3.Value) error {
 
 func (bank *Bank) FieldAddr(ptr z3.Value, field FieldName) (z3.Value, error) {
 	// TODO: assume ptr not null
-
 	key, err := ptrKey(ptr)
 	if err != nil {
 		return nil, err
 	}
 
-	fields, ok := bank.fields[key]
-	if !ok {
-		return nil, fmt.Errorf("fieladdr: no fields for %s", key)
+	fields, found := bank.fields[key]
+	if !found {
+		return nil, fmt.Errorf("fieladdr: %w %s", ErrNoFieldsFor, key)
 	}
 
-	arr, ok := fields[field]
-	if !ok {
-		return nil, fmt.Errorf("fieladdr: no arr for %s field %s", key, field)
+	arr, hasField := fields[field]
+	if !hasField {
+		return nil, fmt.Errorf("fieladdr: %w %s field %s", ErrNoArrayFor, key, field)
 	}
 
 	return arr.Select(ptr), nil
@@ -203,7 +218,7 @@ func (bank *Bank) register(typ gotypes.Type, key types.Key) error {
 	case *gotypes.Named:
 		return bank.registerNamed(typ, key)
 	default:
-		return fmt.Errorf("register: unsupported go type %s", typ)
+		return fmt.Errorf("register: %w %s", ErrUnsupportedGoType, typ)
 	}
 }
 
@@ -218,7 +233,7 @@ func (bank *Bank) allocate(typ gotypes.Type, key types.Key) (z3.Value, error) {
 	case *gotypes.Named:
 		return bank.allocateNamed(typ, key)
 	default:
-		return nil, fmt.Errorf("allocate: unsupported go type %s", typ)
+		return nil, fmt.Errorf("allocate: %w %s", ErrUnsupportedGoType, typ)
 	}
 }
 
@@ -229,23 +244,23 @@ func (bank *Bank) undefined(typ gotypes.Type, key types.Key) (z3.Value, error) {
 	case *gotypes.Pointer:
 		return bank.undefinedPointer(typ, key)
 	case *gotypes.Struct:
-		return nil, fmt.Errorf("undefined: undefined for struct is undefined %s", typ)
+		return nil, fmt.Errorf("undefined: %w %s", ErrUndefinedForStruct, typ)
 	case *gotypes.Named:
 		return bank.undefinedNamed(typ, key)
 	default:
-		return nil, fmt.Errorf("undefined: unsupported go type %s", typ)
+		return nil, fmt.Errorf("undefined: %w %s", ErrUnsupportedGoType, typ)
 	}
 }
 
 func (bank *Bank) typeKey(typ gotypes.Type) (types.Key, error) {
 	erased := bank.keys.At(typ)
 	if erased == nil {
-		return "", fmt.Errorf("key: unregistered type %s", typ)
+		return "", fmt.Errorf("key: %w %s", ErrUnregisteredType, typ)
 	}
 
 	key, ok := erased.(types.Key)
 	if !ok {
-		return "", fmt.Errorf("key: unexpected type key in bank %s", typ)
+		return "", fmt.Errorf("key: %w %s", ErrUnexpectedTypeKey, typ)
 	}
 
 	return key, nil

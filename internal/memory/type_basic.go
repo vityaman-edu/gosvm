@@ -1,12 +1,15 @@
 package memory
 
 import (
+	"errors"
 	"fmt"
 	gotypes "go/types"
 
 	"github.com/ebukreev/go-z3/z3"
 	"github.com/vityaman-edu/gosvm/internal/types"
 )
+
+var ErrUnexpectedSort = errors.New("unexpected sort")
 
 func (bank *Bank) registerBasic(typ *gotypes.Basic, key types.Key) error {
 	bank.nils[key] = bank.allocatePtr("nil", key)
@@ -45,6 +48,6 @@ func (bank *Bank) zeroBasic(typ *gotypes.Basic) (z3.Value, error) {
 	case z3.KindFloatingPoint:
 		return bank.z3.Ctx.FromInt(0, sort), nil
 	default:
-		return nil, fmt.Errorf("zero: unexpected sort %s", sort)
+		return nil, fmt.Errorf("zero: %w %s", ErrUnexpectedSort, sort)
 	}
 }

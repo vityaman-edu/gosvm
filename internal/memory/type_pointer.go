@@ -8,7 +8,8 @@ import (
 )
 
 func (bank *Bank) registerPointer(typ *gotypes.Pointer, key types.Key) error {
-	if err := bank.Register(typ.Elem()); err != nil {
+	err := bank.Register(typ.Elem())
+	if err != nil {
 		return err
 	}
 
@@ -43,5 +44,6 @@ func (bank *Bank) allocatePtr(name string, key types.Key) z3.Value {
 	sort := bank.z3.SortPtr(key)
 	ptr := bank.z3.Ctx.FreshConst(name, sort)
 	bank.freshes[key] = append(bank.freshes[key], ptr)
+
 	return ptr
 }

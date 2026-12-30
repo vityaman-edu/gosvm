@@ -5,7 +5,7 @@ description: Find root cause of an issue
 
 # Debug
 
-You given an issue description. Find a root cause. You should not 
+You given an issue description. Find a root cause. You should not
 change sources, but can temporarily add some logging for an
 exploration. Do not suggest the fix.
 

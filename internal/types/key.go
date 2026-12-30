@@ -1,12 +1,20 @@
 package types
 
 import (
+	"errors"
 	"fmt"
 	"go/types"
 	"strings"
 )
 
 type Key string
+
+var (
+	ErrExpectedPtr       = errors.New("expected ptr")
+	ErrUnsupportedGoType = errors.New("unsupported go type")
+	ErrUnsupportedNamed  = errors.New("unsupported named type with type args or params")
+	ErrUnsupportedAlias  = errors.New("unsupported alias named type")
+)
 
 func (key Key) Ptr() Key {
 	return "ptr_" + key
@@ -18,7 +26,7 @@ func (key Key) IsPtr() bool {
 
 func (key Key) Elem() (Key, error) {
 	if !key.IsPtr() {
-		return "", fmt.Errorf("elem: expected ptr, got %s", key)
+		return "", fmt.Errorf("elem: %w, got %s", ErrExpectedPtr, key)
 	}
 
 	return Key(strings.TrimPrefix(string(key), "ptr_")), nil
@@ -35,7 +43,7 @@ func ToKey(typ types.Type) (Key, error) {
 	case *types.Named:
 		return toKeyNamed(typ)
 	default:
-		return "", fmt.Errorf("key: unsupported go type %s", typ)
+		return "", fmt.Errorf("key: %w %s", ErrUnsupportedGoType, typ)
 	}
 }
 
@@ -57,16 +65,17 @@ func toKeyStruct(typ *types.Struct) (Key, error) {
 	var key strings.Builder
 
 	key.WriteString("struct")
-	for i := 0; i < typ.NumFields(); i++ {
-		field, err := ToKey(typ.Field(i).Type())
+
+	for field := range typ.Fields() {
+		fieldKey, err := ToKey(field.Type())
 		if err != nil {
 			return "", err
 		}
 
 		key.WriteString("_")
-		key.WriteString(typ.Field(i).Name())
+		key.WriteString(field.Name())
 		key.WriteString("_")
-		key.WriteString(string(field))
+		key.WriteString(string(fieldKey))
 	}
 
 	return Key(key.String()), nil
@@ -74,11 +83,11 @@ func toKeyStruct(typ *types.Struct) (Key, error) {
 
 func toKeyNamed(typ *types.Named) (Key, error) {
 	if typ.TypeArgs().Len() > 0 || typ.TypeParams().Len() > 0 {
-		return "", fmt.Errorf("key: unsupported named type %s with type args or params", typ.Obj().Id())
+		return "", fmt.Errorf("key: %w %s", ErrUnsupportedNamed, typ.Obj().Id())
 	}
 
 	if typ.Obj().IsAlias() {
-		return "", fmt.Errorf("key: unsupported alias named type %s", typ.Obj().Id())
+		return "", fmt.Errorf("key: %w %s", ErrUnsupportedAlias, typ.Obj().Id())
 	}
 
 	return Key(typ.Obj().Id()), nil
