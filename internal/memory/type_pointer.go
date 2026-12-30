@@ -19,7 +19,6 @@ func (bank *Bank) registerPointer(typ *gotypes.Pointer, key types.Key) error {
 
 	dom := bank.z3.SortPtr(key)
 
-	// TODO: remove codom function, value is not needed, only sort
 	codom, err := bank.z3.Sort(elemT)
 	if err != nil {
 		return err

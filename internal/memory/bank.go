@@ -12,7 +12,6 @@ import (
 	"golang.org/x/tools/go/types/typeutil"
 )
 
-// TODO(vityaman): Struct value copy
 // TODO(vityaman): add constraint when store or load != nil
 type Bank struct {
 	z3 *types.Z3
