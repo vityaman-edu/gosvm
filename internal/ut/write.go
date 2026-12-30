@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"go/format"
-	"go/types"
 	"io"
 	"strings"
 	"unicode"
@@ -38,10 +37,6 @@ func (f TestFile) writeFile(buf *bytes.Buffer) {
 
 	fmt.Fprintln(buf, "import (")
 
-	if f.hasParams() {
-		fmt.Fprintln(buf, `"fmt"`)
-	}
-
 	if f.needsMath() {
 		fmt.Fprintln(buf, `"math"`)
 	}
@@ -53,16 +48,10 @@ func (f TestFile) writeFile(buf *bytes.Buffer) {
 		suite.writeTest(buf)
 		fmt.Fprintln(buf)
 	}
-}
 
-func (f TestFile) hasParams() bool {
-	for _, suite := range f.Suites {
-		if len(suite.Function.Go.Params) > 0 {
-			return true
-		}
+	if f.hasPanic() {
+		f.writeExpectPanic(buf)
 	}
-
-	return false
 }
 
 func (f TestFile) needsMath() bool {
@@ -79,123 +68,97 @@ func (f TestFile) needsMath() bool {
 	return false
 }
 
-func (p TestSuite) writeTest(buf *bytes.Buffer) {
-	function := p.Function.Go
-
-	fmt.Fprintf(buf, "func %s(t *testing.T) {\n", testName(function.Name()))
-
-	if len(function.Params) == 0 {
-		p.writeCall(buf)
-	} else {
-		p.writeTable(buf)
-		fmt.Fprintln(buf)
-		p.writeRun(buf)
-	}
-
-	fmt.Fprintln(buf, "}")
-}
-
-func (p TestSuite) writeCall(buf *bytes.Buffer) {
-	function := p.Function.Go
-
-	if p.hasPanic() {
-		fmt.Fprintln(buf, "defer func() {")
-		fmt.Fprintln(buf, "if r := recover(); r == nil {")
-		fmt.Fprintln(buf, `t.Errorf("expected panic")`)
-		fmt.Fprintln(buf, "}")
-		fmt.Fprintln(buf, "}()")
-		fmt.Fprintln(buf)
-	}
-
-	fmt.Fprintf(buf, "%s%s()\n", discard(function.Signature.Results().Len()), function.Name())
-}
-
-func (p TestSuite) writeTable(buf *bytes.Buffer) {
-	params := p.Function.Go.Params
-
-	fmt.Fprintln(buf, "var tests = []struct {")
-
-	for _, param := range params {
-		fmt.Fprintf(buf, "%s %s\n", param.Name(), param.Type().String())
-	}
-
-	if p.hasPanic() {
-		fmt.Fprintln(buf, "isPanic bool")
-	}
-
-	fmt.Fprintln(buf, "}{")
-
-	for _, testCase := range p.Cases {
-		fmt.Fprintln(buf, "{")
-
-		for _, param := range params {
-			arg, ok := testCase.arg(param.Name())
-			if !ok {
-				panic(fmt.Sprintf("test case has no value for parameter %q", param.Name()))
+func (f TestFile) hasPanic() bool {
+	for _, suite := range f.Suites {
+		for _, testCase := range suite.Cases {
+			if testCase.IsPanic {
+				return true
 			}
-
-			fmt.Fprintf(buf, "%s: %s,\n", param.Name(), literal(param.Type(), arg))
-		}
-
-		if testCase.IsPanic {
-			fmt.Fprintln(buf, "isPanic: true,")
-		}
-
-		fmt.Fprintln(buf, "},")
-	}
-
-	fmt.Fprintln(buf, "}")
-}
-
-func (p TestSuite) writeRun(buf *bytes.Buffer) {
-	function := p.Function.Go
-
-	fmt.Fprintln(buf, "for _, tt := range tests {")
-	fmt.Fprintf(buf, "t.Run(%s, func(t *testing.T) {\n", p.runName())
-
-	if p.hasPanic() {
-		p.writeRecover(buf)
-	}
-
-	fmt.Fprintf(buf, "%s%s(%s)\n", discard(function.Signature.Results().Len()), function.Name(), p.args())
-	fmt.Fprintln(buf, "})")
-	fmt.Fprintln(buf, "}")
-}
-
-func (p TestSuite) writeRecover(buf *bytes.Buffer) {
-	fmt.Fprintln(buf, "if tt.isPanic {")
-	fmt.Fprintln(buf, "defer func() {")
-	fmt.Fprintln(buf, "if r := recover(); r == nil {")
-	fmt.Fprintln(buf, `t.Errorf("expected panic")`)
-	fmt.Fprintln(buf, "}")
-	fmt.Fprintln(buf, "}()")
-	fmt.Fprintln(buf, "}")
-	fmt.Fprintln(buf)
-}
-
-func (p TestSuite) hasPanic() bool {
-	for _, testCase := range p.Cases {
-		if testCase.IsPanic {
-			return true
 		}
 	}
 
 	return false
 }
 
-func (p TestSuite) runName() string {
-	params := p.Function.Go.Params
-	parts := make([]string, 0, len(params))
+func (f TestFile) writeExpectPanic(buf *bytes.Buffer) {
+	fmt.Fprintln(buf, "func expectPanic(t *testing.T, f func()) {")
+	fmt.Fprintln(buf, "defer func() {")
+	fmt.Fprintln(buf, "if r := recover(); r == nil {")
+	fmt.Fprintln(buf, `t.Errorf("expected panic")`)
+	fmt.Fprintln(buf, "}")
+	fmt.Fprintln(buf, "}()")
+	fmt.Fprintln(buf)
+	fmt.Fprintln(buf, "f()")
+	fmt.Fprintln(buf, "}")
+}
 
-	for _, param := range params {
-		parts = append(parts, param.Name()+"="+verb(param.Type()))
+func (p TestSuite) writeTest(buf *bytes.Buffer) {
+	function := p.Function.Go
+
+	fmt.Fprintf(buf, "func %s(t *testing.T) {\n", testName(function.Name()))
+
+	for i, testCase := range p.Cases {
+		if i > 0 {
+			fmt.Fprintln(buf)
+		}
+
+		p.writeCase(buf, testCase)
 	}
 
-	if len(parts) == 0 {
-		return `"case"`
+	fmt.Fprintln(buf, "}")
+}
+
+func (p TestSuite) writeCase(buf *bytes.Buffer, testCase TestCase) {
+	function := p.Function.Go
+
+	fmt.Fprintf(buf, "t.Run(%q, func(%s *testing.T) {\n", p.caseName(testCase), testCase.param())
+
+	for _, param := range function.Params {
+		arg, ok := testCase.arg(param.Name())
+		if !ok {
+			panic(fmt.Sprintf("test case has no value for parameter %q", param.Name()))
+		}
+
+		fmt.Fprintf(buf, "var %s %s = %s\n", param.Name(), param.Type().String(), arg.Value)
 	}
 
-	return fmt.Sprintf("fmt.Sprintf(%q, %s)", strings.Join(parts, ", "), p.args())
+	if testCase.IsPanic {
+		fmt.Fprintln(buf, "expectPanic(t, func() {")
+		fmt.Fprintf(buf, "%s%s(%s)\n", discard(function.Signature.Results().Len()), function.Name(), p.args())
+		fmt.Fprintln(buf, "})")
+	} else {
+		fmt.Fprintf(buf, "%s%s(%s)\n", discard(function.Signature.Results().Len()), function.Name(), p.args())
+	}
+
+	fmt.Fprintln(buf, "})")
+}
+
+func (p TestSuite) caseName(testCase TestCase) string {
+	parts := make([]string, 0, len(p.Function.Go.Params))
+
+	for _, param := range p.Function.Go.Params {
+		arg, _ := testCase.arg(param.Name())
+		parts = append(parts, param.Name()+"="+arg.Value)
+	}
+
+	name := strings.Join(parts, ",")
+	if name == "" {
+		name = "case"
+	}
+
+	if testCase.IsPanic {
+		name += "_panic"
+	}
+
+	return name
+}
+
+func (c TestCase) param() string {
+	if c.IsPanic {
+		return "t"
+	}
+
+	return "_"
 }
 
 func (p TestSuite) args() string {
@@ -203,7 +166,7 @@ func (p TestSuite) args() string {
 	args := make([]string, 0, len(params))
 
 	for _, param := range params {
-		args = append(args, "tt."+param.Name())
+		args = append(args, param.Name())
 	}
 
 	return strings.Join(args, ", ")
@@ -217,30 +180,6 @@ func (c TestCase) arg(name string) (Argument, bool) {
 	}
 
 	return Argument{Name: "", Value: ""}, false
-}
-
-func literal(typ types.Type, arg Argument) string {
-	verb(typ)
-
-	return arg.Value
-}
-
-func verb(typ types.Type) string {
-	basic, ok := typ.(*types.Basic)
-	if !ok {
-		panic(fmt.Sprintf("unsupported type %s", typ))
-	}
-
-	switch basic.Kind() {
-	case types.Int:
-		return "%d"
-	case types.Bool:
-		return "%t"
-	case types.Float32, types.Float64:
-		return "%g"
-	default:
-		panic(fmt.Sprintf("unsupported type %s", typ))
-	}
 }
 
 func discard(results int) string {
