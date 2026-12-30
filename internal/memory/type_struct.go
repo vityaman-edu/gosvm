@@ -1,6 +1,8 @@
 package memory
 
 import (
+	"maps"
+
 	gotypes "go/types"
 
 	"github.com/ebukreev/go-z3/z3"
@@ -38,6 +40,7 @@ func (bank *Bank) registerStruct(typ *gotypes.Struct, key types.Key) error {
 	}
 
 	bank.fields[key] = fields
+	bank.entryFields[key] = maps.Clone(fields)
 
 	return nil
 }

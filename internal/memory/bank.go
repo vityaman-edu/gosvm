@@ -21,9 +21,11 @@ type Bank struct {
 	nils    map[types.Key]z3.Value
 	freshes map[types.Key][]z3.Value
 
-	segments map[types.Key]z3.Array // array : ptr_<key> -> <key>
+	segments      map[types.Key]z3.Array // array : ptr_<key> -> <key>
+	entrySegments map[types.Key]z3.Array
 
-	fields map[types.Key]map[FieldName]z3.Array // array : ptr_<key> -> ptr_<field_key>
+	fields      map[types.Key]map[FieldName]z3.Array // array : ptr_<key> -> ptr_<field_key>
+	entryFields map[types.Key]map[FieldName]z3.Array
 
 	keys typeutil.Map // types.Key
 }
@@ -42,13 +44,15 @@ var (
 
 func New(solver *types.Z3) *Bank {
 	return &Bank{
-		z3:       solver,
-		keys:     typeutil.Map{},
-		typs:     make(map[types.Key]gotypes.Type),
-		freshes:  make(map[types.Key][]z3.Value),
-		nils:     make(map[types.Key]z3.Value),
-		segments: make(map[types.Key]z3.Array),
-		fields:   make(map[types.Key]map[FieldName]z3.Array),
+		z3:            solver,
+		keys:          typeutil.Map{},
+		typs:          make(map[types.Key]gotypes.Type),
+		freshes:       make(map[types.Key][]z3.Value),
+		nils:          make(map[types.Key]z3.Value),
+		segments:      make(map[types.Key]z3.Array),
+		entrySegments: make(map[types.Key]z3.Array),
+		fields:        make(map[types.Key]map[FieldName]z3.Array),
+		entryFields:   make(map[types.Key]map[FieldName]z3.Array),
 	}
 }
 
@@ -73,8 +77,9 @@ func (bank *Bank) Clone() *Bank {
 
 			return xs
 		}(),
-		nils:     maps.Clone(bank.nils),
-		segments: maps.Clone(bank.segments),
+		nils:          maps.Clone(bank.nils),
+		segments:      maps.Clone(bank.segments),
+		entrySegments: bank.entrySegments,
 		fields: func() map[types.Key]map[FieldName]z3.Array {
 			xs := make(map[types.Key]map[FieldName]z3.Array, len(bank.fields))
 			for k, v := range bank.fields {
@@ -83,6 +88,7 @@ func (bank *Bank) Clone() *Bank {
 
 			return xs
 		}(),
+		entryFields: bank.entryFields,
 	}
 }
 
@@ -204,6 +210,21 @@ func (bank *Bank) FieldAddr(ptr z3.Value, field FieldName) (z3.Value, error) {
 	}
 
 	return arr.Select(ptr), nil
+}
+
+func (bank *Bank) EntrySegment(key types.Key) (z3.Array, bool) {
+	arr, found := bank.entrySegments[key]
+	return arr, found
+}
+
+func (bank *Bank) EntryField(key types.Key, field FieldName) (z3.Array, bool) {
+	fields, found := bank.entryFields[key]
+	if !found {
+		return z3.Array{}, false
+	}
+
+	arr, hasField := fields[field]
+	return arr, hasField
 }
 
 func (bank *Bank) register(typ gotypes.Type, key types.Key) error {

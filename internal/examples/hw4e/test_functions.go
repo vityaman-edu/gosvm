@@ -70,6 +70,14 @@ func testSomeoneInitPtrImm(r int) {
 	}
 }
 
+func testAliasingInt(a, b *int) {
+	*a = 1
+	*b = 2
+	if *a == *b {
+		panic("aliased")
+	}
+}
+
 func main() {
 
 }

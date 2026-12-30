@@ -59,6 +59,7 @@ func (o *UTObserver) OnSAT(sat smt.Sat, term event.TerminationEvent) {
 		}
 
 		v := sat.Model.Eval(z3v, true /*completion*/)
+
 		test.Args = append(test.Args, Argument{
 			Name:  param.Name(),
 			Value: goLiteral(v),

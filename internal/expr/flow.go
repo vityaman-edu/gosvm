@@ -28,7 +28,7 @@ func (z Z3) translateParameter(parameter *gossa.Parameter, symbols Symbols) (z3.
 		return nil, err
 	}
 
-	x := z.Ctx.Const(parameter.Name(), sort)
+	x := z.Ctx.FreshConst(parameter.Name(), sort)
 	symbols.Set(parameter, x)
 
 	return x, nil

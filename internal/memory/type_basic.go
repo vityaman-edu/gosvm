@@ -22,7 +22,10 @@ func (bank *Bank) registerBasic(typ *gotypes.Basic, key types.Key) error {
 	}
 
 	sort := bank.z3.Ctx.ArraySort(dom, codom)
-	bank.segments[key] = bank.z3.Ctx.FreshConst("seg_"+string(key), sort).(z3.Array)
+	seg := bank.z3.Ctx.FreshConst("seg_"+string(key), sort).(z3.Array)
+
+	bank.segments[key] = seg
+	bank.entrySegments[key] = seg
 
 	return nil
 }
