@@ -28,17 +28,12 @@ func (bank *Bank) registerStruct(typ *gotypes.Struct, key types.Key) error {
 
 		typ := f.Type()
 
-		fieldKey, err := bank.typeKey(typ)
+		codom, err := bank.z3.Sort(typ)
 		if err != nil {
 			return err
 		}
 
-		undefined, err := bank.undefined(gotypes.NewPointer(typ), fieldKey.Ptr())
-		if err != nil {
-			return err
-		}
-
-		sort := bank.z3.Ctx.ArraySort(dom, undefined.Sort())
+		sort := bank.z3.Ctx.ArraySort(dom, codom)
 		fields[name] = bank.z3.Ctx.FreshConst("field_"+string(key)+"_"+string(name), sort).(z3.Array)
 	}
 

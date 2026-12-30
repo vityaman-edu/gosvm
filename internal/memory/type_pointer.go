@@ -8,7 +8,9 @@ import (
 )
 
 func (bank *Bank) registerPointer(typ *gotypes.Pointer, key types.Key) error {
-	err := bank.Register(typ.Elem())
+	elemT := typ.Elem()
+
+	err := bank.Register(elemT)
 	if err != nil {
 		return err
 	}
@@ -17,13 +19,13 @@ func (bank *Bank) registerPointer(typ *gotypes.Pointer, key types.Key) error {
 
 	dom := bank.z3.SortPtr(key)
 
-	// TODO: remove undefined function, value is not needed, only sort
-	undefined, err := bank.undefinedPointer(typ, key)
+	// TODO: remove codom function, value is not needed, only sort
+	codom, err := bank.z3.Sort(elemT)
 	if err != nil {
 		return err
 	}
 
-	sort := bank.z3.Ctx.ArraySort(dom, undefined.Sort())
+	sort := bank.z3.Ctx.ArraySort(dom, codom)
 	bank.segments[key] = bank.z3.Ctx.FreshConst("seg_"+string(key), sort).(z3.Array)
 
 	return nil
@@ -32,7 +34,7 @@ func (bank *Bank) registerPointer(typ *gotypes.Pointer, key types.Key) error {
 func (bank *Bank) allocatePointer(typ *gotypes.Pointer, key types.Key) (z3.Value, error) {
 	ptr := bank.allocatePtr("alloc", key)
 
-	null, err := bank.undefinedPointer(typ, key)
+	null, err := bank.zeroPointer(typ, key)
 	if err != nil {
 		return nil, err
 	}
@@ -44,7 +46,7 @@ func (bank *Bank) allocatePointer(typ *gotypes.Pointer, key types.Key) (z3.Value
 	return ptr, nil
 }
 
-func (bank *Bank) undefinedPointer(_ *gotypes.Pointer, key types.Key) (z3.Value, error) {
+func (bank *Bank) zeroPointer(_ *gotypes.Pointer, key types.Key) (z3.Value, error) {
 	elem, err := key.Elem()
 	if err != nil {
 		return nil, err

@@ -237,16 +237,16 @@ func (bank *Bank) allocate(typ gotypes.Type, key types.Key) (z3.Value, error) {
 	}
 }
 
-func (bank *Bank) undefined(typ gotypes.Type, key types.Key) (z3.Value, error) {
+func (bank *Bank) zero(typ gotypes.Type, key types.Key) (z3.Value, error) {
 	switch typ := typ.(type) {
 	case *gotypes.Basic:
-		return bank.undefinedBasic(typ, key)
+		return bank.zeroBasic(typ)
 	case *gotypes.Pointer:
-		return bank.undefinedPointer(typ, key)
+		return bank.zeroPointer(typ, key)
 	case *gotypes.Struct:
 		return nil, fmt.Errorf("undefined: %w %s", ErrUndefinedForStruct, typ)
 	case *gotypes.Named:
-		return bank.undefinedNamed(typ, key)
+		return bank.zeroNamed(typ, key)
 	default:
 		return nil, fmt.Errorf("undefined: %w %s", ErrUnsupportedGoType, typ)
 	}

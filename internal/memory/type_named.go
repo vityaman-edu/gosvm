@@ -15,6 +15,6 @@ func (bank *Bank) allocateNamed(typ *gotypes.Named, key types.Key) (z3.Value, er
 	return bank.allocate(typ.Underlying(), key)
 }
 
-func (bank *Bank) undefinedNamed(typ *gotypes.Named, key types.Key) (z3.Value, error) {
-	return bank.undefined(typ.Underlying(), key)
+func (bank *Bank) zeroNamed(typ *gotypes.Named, key types.Key) (z3.Value, error) {
+	return bank.zero(typ.Underlying(), key)
 }
