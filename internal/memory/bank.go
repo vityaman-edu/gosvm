@@ -11,12 +11,13 @@ import (
 	"golang.org/x/tools/go/types/typeutil"
 )
 
-// TODO: Struct value copy
+// TODO(vityaman): Struct value copy
 // TODO(vityaman): add constraint when store or load != nil
 type Bank struct {
 	z3 *types.Z3
 
 	keys typeutil.Map // types.Key
+	typs map[types.Key]gotypes.Type
 
 	nils    map[types.Key]z3.Value
 	freshes map[types.Key][]z3.Value
@@ -30,6 +31,7 @@ func New(solver *types.Z3) *Bank {
 	return &Bank{
 		z3:       solver,
 		keys:     typeutil.Map{},
+		typs:     make(map[types.Key]gotypes.Type),
 		freshes:  make(map[types.Key][]z3.Value),
 		nils:     make(map[types.Key]z3.Value),
 		segments: make(map[types.Key]z3.Array),
@@ -39,8 +41,15 @@ func New(solver *types.Z3) *Bank {
 
 func (bank *Bank) Clone() *Bank {
 	return &Bank{
-		z3:   bank.z3,
-		keys: bank.keys, // it is okay to share
+		z3: bank.z3,
+		keys: func() typeutil.Map {
+			clone := typeutil.Map{}
+			bank.keys.Iterate(func(typ gotypes.Type, key any) {
+				clone.Set(typ, key)
+			})
+			return clone
+		}(),
+		typs: maps.Clone(bank.typs),
 		freshes: func() map[types.Key][]z3.Value {
 			xs := make(map[types.Key][]z3.Value, len(bank.freshes))
 			for k, v := range bank.freshes {
@@ -80,6 +89,7 @@ func (bank *Bank) Register(typ gotypes.Type) error {
 	}
 
 	bank.keys.Set(typ, key)
+	bank.typs[key] = typ
 
 	return bank.register(typ, key)
 }
@@ -115,6 +125,15 @@ func (bank *Bank) Load(ptr z3.Value) (z3.Value, error) {
 		return nil, err
 	}
 
+	typ, ok := bank.typs[key]
+	if !ok {
+		return nil, fmt.Errorf("load: no type for %s", key)
+	}
+
+	if typ, ok := typ.Underlying().(*gotypes.Struct); ok {
+		return bank.cloneStruct(typ, key, ptr)
+	}
+
 	arr, ok := bank.segments[key]
 	if !ok {
 		return nil, fmt.Errorf("load: no segment for %s", key)
@@ -129,6 +148,15 @@ func (bank *Bank) Store(ptr, val z3.Value) error {
 	key, err := ptrKey(ptr)
 	if err != nil {
 		return err
+	}
+
+	typ, ok := bank.typs[key]
+	if !ok {
+		return fmt.Errorf("store: no type for %s", key)
+	}
+
+	if typ, ok := typ.Underlying().(*gotypes.Struct); ok {
+		return bank.assignStruct(typ, ptr, val)
 	}
 
 	arr, ok := bank.segments[key]

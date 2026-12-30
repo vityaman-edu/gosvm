@@ -61,3 +61,44 @@ func (bank *Bank) allocateStruct(typ *gotypes.Struct, key types.Key) (z3.Value, 
 
 	return receiver, nil
 }
+
+func (bank *Bank) cloneStruct(typ *gotypes.Struct, key types.Key, src z3.Value) (z3.Value, error) {
+	dst, err := bank.allocateStruct(typ, key)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := bank.assignStruct(typ, dst, src); err != nil {
+		return nil, err
+	}
+
+	return dst, nil
+}
+
+func (bank *Bank) assignStruct(typ *gotypes.Struct, dst, src z3.Value) error {
+	for f := range typ.Fields() {
+		name := FieldName(f.Name())
+
+		srcP, err := bank.FieldAddr(src, name)
+		if err != nil {
+			return err
+		}
+
+		dstP, err := bank.FieldAddr(dst, name)
+		if err != nil {
+			return err
+		}
+
+		srcV, err := bank.Load(srcP)
+		if err != nil {
+			return err
+		}
+
+		err = bank.Store(dstP, srcV)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}

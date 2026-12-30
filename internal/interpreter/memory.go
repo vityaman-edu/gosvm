@@ -29,7 +29,7 @@ func (interp *Interpreter) interpretAlloc(state *State, instr *gossa.Alloc) []*S
 }
 
 func (interp *Interpreter) interpretLoad(state *State, instr *gossa.UnOp) []*State {
-	if err := state.Memory.Register(instr.Type()); err != nil {
+	if err := state.Memory.Register(instr.X.Type()); err != nil {
 		return interp.unsupported(state)
 	}
 

@@ -9,7 +9,7 @@ func testLocalVal(r int) {
 	}
 }
 
-func testLocalRef(r int) {
+func testLocalPtr(r int) {
 	x := 1
 	y := &x
 
@@ -27,21 +27,45 @@ func testLocalEsc(r int) {
 	}
 }
 
-type LightPerson struct {
+type Someone struct {
 	ID  int
 	Age int
 }
 
-func testLightPersonBasic(r int) {
-	var p LightPerson
-	p.Age = 25
-	p.ID = 1001
+func testSomeoneInitValNil(r int) {
+	var s Someone
+	s.Age = 25
+	s.ID = 1001
 
-	if p.Age == r {
+	if s.Age == r {
 		panic("expect")
 	}
 
-	if p.ID == r {
+	if s.ID == r {
+		panic("expect")
+	}
+}
+
+func testSomeoneInitValImm(r int) {
+	s := Someone{Age: 25, ID: 1001}
+
+	if s.Age == r {
+		panic("expect")
+	}
+
+	if s.ID == r {
+		panic("expect")
+	}
+}
+
+func testSomeoneInitPtrImm(r int) {
+	s := &Someone{Age: 25, ID: 1001}
+
+	if s.Age == r {
+		panic("expect")
+	}
+
+	if s.ID == r {
 		panic("expect")
 	}
 }
