@@ -21,13 +21,25 @@ func (bank *Bank) registerBasic(typ *gotypes.Basic, key types.Key) error {
 		return err
 	}
 
-	bank.segments[key] = bank.z3.Ctx.ConstArray(dom, undefined)
+	sort := bank.z3.Ctx.ArraySort(dom, undefined.Sort())
+	bank.segments[key] = bank.z3.Ctx.FreshConst("seg_"+string(key), sort).(z3.Array)
 
 	return nil
 }
 
-func (bank *Bank) allocateBasic(_ *gotypes.Basic, key types.Key) (z3.Value, error) {
-	return bank.allocatePtr("alloc", key), nil
+func (bank *Bank) allocateBasic(typ *gotypes.Basic, key types.Key) (z3.Value, error) {
+	ptr := bank.allocatePtr("alloc", key)
+
+	zero, err := bank.zeroBasic(typ)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := bank.Store(ptr, zero); err != nil {
+		return nil, err
+	}
+
+	return ptr, nil
 }
 
 func (bank *Bank) undefinedBasic(typ *gotypes.Basic, _ types.Key) (z3.Value, error) {

@@ -17,18 +17,31 @@ func (bank *Bank) registerPointer(typ *gotypes.Pointer, key types.Key) error {
 
 	dom := bank.z3.SortPtr(key)
 
+	// TODO: remove undefined function, value is not needed, only sort
 	undefined, err := bank.undefinedPointer(typ, key)
 	if err != nil {
 		return err
 	}
 
-	bank.segments[key] = bank.z3.Ctx.ConstArray(dom, undefined)
+	sort := bank.z3.Ctx.ArraySort(dom, undefined.Sort())
+	bank.segments[key] = bank.z3.Ctx.FreshConst("seg_"+string(key), sort).(z3.Array)
 
 	return nil
 }
 
-func (bank *Bank) allocatePointer(_ *gotypes.Pointer, key types.Key) (z3.Value, error) {
-	return bank.allocatePtr("alloc", key), nil
+func (bank *Bank) allocatePointer(typ *gotypes.Pointer, key types.Key) (z3.Value, error) {
+	ptr := bank.allocatePtr("alloc", key)
+
+	null, err := bank.undefinedPointer(typ, key)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := bank.Store(ptr, null); err != nil {
+		return nil, err
+	}
+
+	return ptr, nil
 }
 
 func (bank *Bank) undefinedPointer(_ *gotypes.Pointer, key types.Key) (z3.Value, error) {
