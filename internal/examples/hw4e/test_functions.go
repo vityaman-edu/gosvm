@@ -80,6 +80,18 @@ func testNilDereference(a int) int {
 	return *p
 }
 
+func set(p *int, v int) {
+	*p = v
+}
+
+func testPreserveMemoryOnReturn(r int) {
+	p := new(1)
+	set(p, 2)
+	if *p == r {
+		panic("expected")
+	}
+}
+
 func testAliasingInt(a, b *int) {
 	*a = 1
 	*b = 2

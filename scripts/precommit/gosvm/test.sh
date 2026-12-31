@@ -84,6 +84,14 @@ run internal/examples/hw3e << 'EOF'
   k
 EOF
 
+run internal/examples/hw4e << 'EOF'
+  testLocalVal
+  testLocalPtr
+  testLocalEsc
+  testNilDereference
+  testPreserveMemoryOnReturn
+EOF
+
 run internal/examples/regression << 'EOF'
   testPhi
 EOF

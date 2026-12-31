@@ -40,23 +40,17 @@ pre-commit run --all-files
 pre-commit run gosvm-test --all-files --hook-stage manual -v
 ```
 
-## Build
-
-```sh
-go build -o ./gosvm ./cmd/gosvm
-```
-
 ## Run
 
 ```sh
 # Dry run
-./gosvm -function-re simpleLoop < internal/examples/hw1/test_functions.go
+go run ./cmd/gosvm -function-re simpleLoop < internal/examples/hw1/test_functions.go
 
 # See interpretation
-./gosvm -function-re simpleLoop -seed 2 -limit 16 -print-smt < internal/examples/hw1/test_functions.go
+go run ./cmd/gosvm -function-re simpleLoop -seed 2 -limit 16 -print-smt < internal/examples/hw1/test_functions.go
 
 # See paths only
-./gosvm -function-re simpleLoop -limit 16 -print-path internal/examples/hw1/test_functions.go
+go run ./cmd/gosvm -function-re simpleLoop -limit 16 -print-path internal/examples/hw1/test_functions.go
 ```
 
 ## Architecture

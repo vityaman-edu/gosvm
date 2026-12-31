@@ -26,7 +26,7 @@
 - Prefer following terminal commands, as they are ran with no approval:
   `echo`, `ls`, `grep`, `cat`, `sed`,
   `git diff`, `git status`, `git log`,
-  `go (build|run)`, `^precommit`
+  `go (build|run|test)`, `^precommit`
 
 - Use `pre-commit` command for a verification, see `README.md` for usage.
 

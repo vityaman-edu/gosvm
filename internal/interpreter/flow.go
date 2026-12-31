@@ -112,6 +112,8 @@ func (interp *Interpreter) interpretReturn(state *State, instr *gossa.Return) []
 		interp.store(resume, callee, smtV)
 	}
 
+	resume.Memory = state.Memory
+
 	resume.PC = state.PC
 
 	return interp.next(resume)
