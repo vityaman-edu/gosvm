@@ -100,6 +100,27 @@ func testAliasingInt(a, b *int) {
 	}
 }
 
+type N struct {
+	V int
+	N *N
+}
+
+func AliasingList(n *N) {
+	n.N.V = 1
+	n.V = 2
+	if n.V == n.N.V {
+		panic("alias")
+	}
+}
+
+func AliasingListVal(n N) {
+	n.N.V = 1
+	n.V = 2
+	if n.V == n.N.V {
+		panic("alias")
+	}
+}
+
 func main() {
 
 }
