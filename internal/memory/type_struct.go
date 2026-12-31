@@ -20,6 +20,7 @@ func (bank *Bank) registerStruct(typ *gotypes.Struct, key types.Key) error {
 	}
 
 	bank.nils[key] = bank.allocatePtr("nil", key)
+	bank.nonNils[key] = make(map[uint64]z3.Value)
 
 	dom := bank.z3.SortPtr(key)
 

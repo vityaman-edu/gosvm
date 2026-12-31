@@ -23,6 +23,11 @@
   `go_package_api`, `go_symbol_references`, `go_rename_symbol`,
   `go_diagnostics`.
 
+- Prefer following terminal commands, as they are ran with no approval:
+  `^ls`, `^grep`, `^cat`, `^sed`,
+  `^git diff`, `^git status`, `^git log`,
+  `^go (build|run)`
+
 - Use `pre-commit run .* --all-files .*` command for a verification.
 
 - Note, that commands are run inside the sandbox.
