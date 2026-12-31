@@ -109,19 +109,19 @@ func (bank *Bank) Clone() *Bank {
 }
 
 func (bank *Bank) Condition() z3.Bool {
-	v := bank.z3.Bool(true)
+	condition := bank.z3.Bool(true)
 
 	for _, distincts := range bank.freshes {
-		v = v.And(bank.z3.Ctx.Distinct(distincts...))
+		condition = condition.And(bank.z3.Ctx.Distinct(distincts...))
 	}
 
 	for key, ptrs := range bank.nonNils {
 		for _, ptr := range ptrs {
-			v = v.And(bank.z3.Ctx.Distinct(ptr, bank.nils[key]))
+			condition = condition.And(bank.z3.Ctx.Distinct(ptr, bank.nils[key]))
 		}
 	}
 
-	return v
+	return condition
 }
 
 func (bank *Bank) Register(typ gotypes.Type) error {
@@ -235,6 +235,7 @@ func (bank *Bank) FieldAddr(ptr z3.Value, field FieldName) (z3.Value, error) {
 
 func (bank *Bank) EntrySegment(key types.Key) (z3.Array, bool) {
 	arr, found := bank.entrySegments[key]
+
 	return arr, found
 }
 
@@ -245,6 +246,7 @@ func (bank *Bank) EntryField(key types.Key, field FieldName) (z3.Array, bool) {
 	}
 
 	arr, hasField := fields[field]
+
 	return arr, hasField
 }
 
@@ -275,21 +277,6 @@ func (bank *Bank) allocate(typ gotypes.Type, key types.Key) (z3.Value, error) {
 		return bank.allocateNamed(typ, key)
 	default:
 		return nil, fmt.Errorf("allocate: %w %s", ErrUnsupportedGoType, typ)
-	}
-}
-
-func (bank *Bank) zero(typ gotypes.Type, key types.Key) (z3.Value, error) {
-	switch typ := typ.(type) {
-	case *gotypes.Basic:
-		return bank.zeroBasic(typ)
-	case *gotypes.Pointer:
-		return bank.zeroPointer(typ, key)
-	case *gotypes.Struct:
-		return nil, fmt.Errorf("undefined: %w %s", ErrUndefinedForStruct, typ)
-	case *gotypes.Named:
-		return bank.zeroNamed(typ, key)
-	default:
-		return nil, fmt.Errorf("undefined: %w %s", ErrUnsupportedGoType, typ)
 	}
 }
 

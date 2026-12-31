@@ -23,7 +23,11 @@ func (bank *Bank) registerBasic(typ *gotypes.Basic, key types.Key) error {
 	}
 
 	sort := bank.z3.Ctx.ArraySort(dom, codom)
-	seg := bank.z3.Ctx.FreshConst("seg_"+string(key), sort).(z3.Array)
+
+	seg, err := bank.freshArray("seg_"+string(key), sort)
+	if err != nil {
+		return err
+	}
 
 	bank.segments[key] = seg
 	bank.entrySegments[key] = seg
@@ -39,7 +43,8 @@ func (bank *Bank) allocateBasic(typ *gotypes.Basic, key types.Key) (z3.Value, er
 		return nil, err
 	}
 
-	if err := bank.Store(ptr, zero); err != nil {
+	err = bank.Store(ptr, zero)
+	if err != nil {
 		return nil, err
 	}
 

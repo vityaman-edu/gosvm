@@ -37,7 +37,13 @@ func (bank *Bank) registerStruct(typ *gotypes.Struct, key types.Key) error {
 		}
 
 		sort := bank.z3.Ctx.ArraySort(dom, codom)
-		fields[name] = bank.z3.Ctx.FreshConst("field_"+string(key)+"_"+string(name), sort).(z3.Array)
+
+		arr, err := bank.freshArray("field_"+string(key)+"_"+string(name), sort)
+		if err != nil {
+			return err
+		}
+
+		fields[name] = arr
 	}
 
 	bank.fields[key] = fields

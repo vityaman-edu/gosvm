@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"fmt"
 	gotypes "go/types"
 
 	"github.com/ebukreev/go-z3/z3"
@@ -100,7 +101,6 @@ func (interp *Interpreter) interpretFieldAddr(state *State, instr *gossa.FieldAd
 		return interp.unsupported(state)
 	}
 
-	// TODO: refactor it
 	structT, ok := instr.X.Type().Underlying().(*gotypes.Pointer).Elem().(*gotypes.Named).Underlying().(*gotypes.Struct)
 	if !ok {
 		return interp.unsupported(state)
@@ -176,9 +176,18 @@ func (interp *Interpreter) interpretNilDeref(state *State, ptr z3.Value) {
 	}
 
 	deref := state.Clone(ReasonNil)
-	deref.PC = interp.z3.Simplify(deref.PC.And(
-		ptr.(z3.Uninterpreted).Eq(null.(z3.Uninterpreted)),
-	))
+
+	lhs, isUninterpreted := ptr.(z3.Uninterpreted)
+	if !isUninterpreted {
+		panic(fmt.Sprintf("nil deref: expected uninterpreted pointer, got %s", ptr.Sort()))
+	}
+
+	rhs, ok := null.(z3.Uninterpreted)
+	if !ok {
+		panic(fmt.Sprintf("nil deref: expected uninterpreted nil, got %s", null.Sort()))
+	}
+
+	deref.PC = interp.z3.Simplify(deref.PC.And(lhs.Eq(rhs)))
 
 	if !interp.z3.IsMaybeSAT(deref.Condition()) {
 		return

@@ -36,7 +36,8 @@ func (interp *Interpreter) interpretValue(state *State, instr gossa.Value) []*St
 }
 
 func (interp *Interpreter) translateValue(state *State, instr gossa.Value) (z3.Value, error) {
-	if err := interp.tryResolveNil(state, instr); err != nil {
+	err := interp.tryResolveNil(state, instr)
+	if err != nil {
 		return nil, err //nolint:wrapcheck // memory already provides a source-aware diagnostic.
 	}
 
@@ -70,7 +71,8 @@ func (interp *Interpreter) tryResolveNil(state *State, instr gossa.Value) error 
 		return err //nolint:wrapcheck // types already provides a source-aware diagnostic.
 	}
 
-	if err := state.Memory.Register(literal.Type()); err != nil {
+	err = state.Memory.Register(literal.Type())
+	if err != nil {
 		return err //nolint:wrapcheck // memory already provides a source-aware diagnostic.
 	}
 

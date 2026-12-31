@@ -24,11 +24,11 @@
   `go_diagnostics`.
 
 - Prefer following terminal commands, as they are ran with no approval:
-  `^ls`, `^grep`, `^cat`, `^sed`,
-  `^git diff`, `^git status`, `^git log`,
-  `^go (build|run)`
+  `echo`, `ls`, `grep`, `cat`, `sed`,
+  `git diff`, `git status`, `git log`,
+  `go (build|run)`, `^precommit`
 
-- Use `pre-commit run .* --all-files .*` command for a verification.
+- Use `pre-commit` command for a verification, see `README.md` for usage.
 
 - Note, that commands are run inside the sandbox.
 

@@ -33,17 +33,7 @@ func (z Z3) translateConst(literal *gossa.Const, symbols Symbols) (z3.Value, err
 		return z.Bool(false), nil // dummy
 
 	case constant.Int:
-		bits := gotypes.Width(literal.Type())
-		if bits == 0 {
-			return nil, ssa.ErrorVf("unsupported integer constant type %s", literal, literal.Type())
-		}
-
-		x, ok := new(big.Int).SetString(literal.Value.ExactString(), 10) //nolint:mnd // decimal string.
-		if !ok {
-			return nil, ssa.ErrorVf("invalid Int constant %s", literal, literal.Value.ExactString())
-		}
-
-		return z.Ctx.FromBigInt(x, z.Ctx.BVSort(bits)), nil
+		return z.translateConstInt(literal)
 
 	case constant.Float:
 		return z.translateConstFloat(literal)
@@ -54,6 +44,20 @@ func (z Z3) translateConst(literal *gossa.Const, symbols Symbols) (z3.Value, err
 	default:
 		return nil, ssa.ErrorVf("unsupported constant kind %d", literal, literal.Value.Kind())
 	}
+}
+
+func (z Z3) translateConstInt(literal *gossa.Const) (z3.Value, error) {
+	bits := gotypes.Width(literal.Type())
+	if bits == 0 {
+		return nil, ssa.ErrorVf("unsupported integer constant type %s", literal, literal.Type())
+	}
+
+	x, ok := new(big.Int).SetString(literal.Value.ExactString(), 10) //nolint:mnd // decimal string.
+	if !ok {
+		return nil, ssa.ErrorVf("invalid Int constant %s", literal, literal.Value.ExactString())
+	}
+
+	return z.Ctx.FromBigInt(x, z.Ctx.BVSort(bits)), nil
 }
 
 func (z Z3) translateConstFloat(literal *gossa.Const) (z3.Value, error) {

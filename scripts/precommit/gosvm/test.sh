@@ -7,20 +7,20 @@ trap 'rm -rf "$build_directory" internal/examples/*/test_functions_gosvm_test.go
 go build -o "$build_directory/gosvm" ./cmd/gosvm
 
 run() {
-    local dir="$1"
-    local names
-    names="$(paste -sd '|' - | tr -d '[:space:]')"
+  local dir="$1"
+  local names
+  names="$(paste -sd '|' - | tr -d '[:space:]')"
 
-    "$build_directory/gosvm" \
-        -function-re "^(${names})\$" \
-        -ut-path auto \
-        "$dir/test_functions.go"
+  "$build_directory/gosvm" \
+    -function-re "^(${names})\$" \
+    -ut-path auto \
+    "$dir/test_functions.go"
 
-    go test -count=1 -coverprofile="$build_directory/coverage.out" "./$dir/"
-    go tool cover -func="$build_directory/coverage.out"
+  go test -count=1 -coverprofile="$build_directory/coverage.out" "./$dir/"
+  go tool cover -func="$build_directory/coverage.out"
 }
 
-run internal/examples/hw1 <<'EOF'
+run internal/examples/hw1 << 'EOF'
   simpleIf
   ifElse
   nestedIf
@@ -36,7 +36,7 @@ run internal/examples/hw1 <<'EOF'
   complexConditions
 EOF
 
-run internal/examples/hw2 <<'EOF'
+run internal/examples/hw2 << 'EOF'
   add
   max
   calculate
@@ -56,7 +56,7 @@ run internal/examples/hw2 <<'EOF'
   inRange
 EOF
 
-run internal/examples/hw3 <<'EOF'
+run internal/examples/hw3 << 'EOF'
   test1
   test2
   testArithmetic
@@ -77,13 +77,13 @@ run internal/examples/hw3 <<'EOF'
   testSimpleSum
 EOF
 
-run internal/examples/hw3e <<'EOF'
+run internal/examples/hw3e << 'EOF'
   f
   g
   h
   k
 EOF
 
-run internal/examples/regression <<'EOF'
+run internal/examples/regression << 'EOF'
   testPhi
 EOF

@@ -1,6 +1,7 @@
 package memory
 
 import (
+	"fmt"
 	gotypes "go/types"
 
 	"github.com/ebukreev/go-z3/z3"
@@ -26,7 +27,11 @@ func (bank *Bank) registerPointer(typ *gotypes.Pointer, key types.Key) error {
 	}
 
 	sort := bank.z3.Ctx.ArraySort(dom, codom)
-	seg := bank.z3.Ctx.FreshConst("seg_"+string(key), sort).(z3.Array)
+
+	seg, err := bank.freshArray("seg_"+string(key), sort)
+	if err != nil {
+		return err
+	}
 
 	bank.segments[key] = seg
 	bank.entrySegments[key] = seg
@@ -42,7 +47,8 @@ func (bank *Bank) allocatePointer(typ *gotypes.Pointer, key types.Key) (z3.Value
 		return nil, err
 	}
 
-	if err := bank.Store(ptr, null); err != nil {
+	err = bank.Store(ptr, null)
+	if err != nil {
 		return nil, err
 	}
 
@@ -64,4 +70,15 @@ func (bank *Bank) allocatePtr(name string, key types.Key) z3.Value {
 	bank.freshes[key] = append(bank.freshes[key], ptr)
 
 	return ptr
+}
+
+func (bank *Bank) freshArray(name string, sort z3.Sort) (z3.Array, error) {
+	value := bank.z3.Ctx.FreshConst(name, sort)
+
+	arr, ok := value.(z3.Array)
+	if !ok {
+		return z3.Array{}, fmt.Errorf("fresh: %w %s, expected array", ErrUnexpectedSort, sort)
+	}
+
+	return arr, nil
 }

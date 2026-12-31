@@ -48,7 +48,6 @@ func ToKey(typ types.Type) (Key, error) {
 }
 
 func toKeyBasic(typ *types.Basic) (Key, error) {
-	// TODO: byte and uint8
 	return Key(typ.Name()), nil
 }
 
