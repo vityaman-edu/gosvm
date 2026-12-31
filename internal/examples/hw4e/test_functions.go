@@ -70,6 +70,16 @@ func testSomeoneInitPtrImm(r int) {
 	}
 }
 
+func testNilDereference(a int) int {
+	var p *int
+	if a == 1 {
+		p = nil
+	} else {
+		p = new(2)
+	}
+	return *p
+}
+
 func testAliasingInt(a, b *int) {
 	*a = 1
 	*b = 2

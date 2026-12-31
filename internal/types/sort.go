@@ -50,6 +50,10 @@ func KeyPtr(sort z3.Sort) (Key, error) {
 	return underlying, nil
 }
 
+func PtrKey(ptr z3.Value) (Key, error) {
+	return KeyPtr(ptr.Sort())
+}
+
 func (z *Z3) sortBasic(typ *types.Basic) (z3.Sort, error) {
 	switch typ.Kind() {
 	case types.Float32:

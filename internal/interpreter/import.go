@@ -20,6 +20,7 @@ const (
 	ReasonElse   = state.ReasonElse
 	ReasonCall   = state.ReasonCall
 	ReasonReturn = state.ReasonReturn
+	ReasonNil    = state.ReasonNil
 )
 
 func NewLocals() state.Locals {

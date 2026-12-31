@@ -15,9 +15,9 @@ func (z Z3) translatePhi(v *gossa.Phi, symbols Symbols) (z3.Value, error) {
 	return z.translateResolved(v, symbols)
 }
 
-func (z Z3) translateConst(literal *gossa.Const, _ Symbols) (z3.Value, error) {
+func (z Z3) translateConst(literal *gossa.Const, symbols Symbols) (z3.Value, error) {
 	if literal.IsNil() {
-		return nil, ssa.ErrorVf("unsupported constant nil %s", literal)
+		return z.translateResolved(literal, symbols)
 	}
 
 	switch literal.Value.Kind() {

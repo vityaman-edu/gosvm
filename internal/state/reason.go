@@ -10,6 +10,7 @@ const (
 	ReasonElse
 	ReasonCall
 	ReasonReturn
+	ReasonNil
 )
 
 func (r Reason) String() string {
@@ -28,6 +29,8 @@ func (r Reason) String() string {
 		return "[call  ]"
 	case ReasonReturn:
 		return "[return]"
+	case ReasonNil:
+		return "[nil   ]"
 	default:
 		panic("unsupported reason")
 	}

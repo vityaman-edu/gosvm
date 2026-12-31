@@ -149,22 +149,17 @@ func (bank *Bank) Allocate(typ gotypes.Type) (z3.Value, error) {
 	return bank.allocate(typ, key)
 }
 
-func (bank *Bank) Nil(typ gotypes.Type) (z3.Value, error) {
-	key, err := bank.typeKey(typ)
-	if err != nil {
-		return nil, err
-	}
-
+func (bank *Bank) Nil(key types.Key) (z3.Value, error) {
 	null, ok := bank.nils[key]
 	if !ok {
-		return nil, fmt.Errorf("nil: %w %s", ErrNoNilForType, typ)
+		return nil, fmt.Errorf("nil: %w %s", ErrNoNilForType, key)
 	}
 
 	return null, nil
 }
 
 func (bank *Bank) Load(ptr z3.Value) (z3.Value, error) {
-	key, err := ptrKey(ptr)
+	key, err := types.PtrKey(ptr)
 	if err != nil {
 		return nil, err
 	}
@@ -189,7 +184,7 @@ func (bank *Bank) Load(ptr z3.Value) (z3.Value, error) {
 }
 
 func (bank *Bank) Store(ptr, val z3.Value) error {
-	key, err := ptrKey(ptr)
+	key, err := types.PtrKey(ptr)
 	if err != nil {
 		return err
 	}
@@ -218,7 +213,7 @@ func (bank *Bank) Store(ptr, val z3.Value) error {
 }
 
 func (bank *Bank) FieldAddr(ptr z3.Value, field FieldName) (z3.Value, error) {
-	key, err := ptrKey(ptr)
+	key, err := types.PtrKey(ptr)
 	if err != nil {
 		return nil, err
 	}
@@ -315,8 +310,4 @@ func (bank *Bank) typeKey(typ gotypes.Type) (types.Key, error) {
 func (bank *Bank) assumeNonNil(ptr z3.Value, key types.Key) {
 	id := ptr.AsAST().ID()
 	bank.nonNils[key][id] = ptr
-}
-
-func ptrKey(ptr z3.Value) (types.Key, error) {
-	return types.KeyPtr(ptr.Sort())
 }

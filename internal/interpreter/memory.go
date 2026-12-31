@@ -1,10 +1,12 @@
 package interpreter
 
 import (
-	"go/types"
+	gotypes "go/types"
 
+	"github.com/ebukreev/go-z3/z3"
 	"github.com/vityaman-edu/gosvm/internal/event"
 	"github.com/vityaman-edu/gosvm/internal/memory"
+	"github.com/vityaman-edu/gosvm/internal/types"
 	gossa "golang.org/x/tools/go/ssa"
 )
 
@@ -14,7 +16,7 @@ func (interp *Interpreter) interpretAlloc(state *State, instr *gossa.Alloc) []*S
 		return interp.unsupported(state)
 	}
 
-	typ, ok := instr.Type().Underlying().(*types.Pointer)
+	typ, ok := instr.Type().Underlying().(*gotypes.Pointer)
 	if !ok {
 		return interp.unsupported(state)
 	}
@@ -40,6 +42,8 @@ func (interp *Interpreter) interpretLoad(state *State, instr *gossa.UnOp) []*Sta
 		return interp.unsupported(state)
 	}
 
+	interp.interpretNilDeref(state, addr)
+
 	val, err := state.Memory.Load(addr)
 	if err != nil {
 		return interp.unsupported(state)
@@ -60,6 +64,8 @@ func (interp *Interpreter) interpretStore(state *State, instr *gossa.Store) []*S
 	if err != nil {
 		return interp.unsupported(state)
 	}
+
+	interp.interpretNilDeref(state, addr)
 
 	val, err := interp.translateValue(state, instr.Val)
 	if err != nil {
@@ -95,7 +101,7 @@ func (interp *Interpreter) interpretFieldAddr(state *State, instr *gossa.FieldAd
 	}
 
 	// TODO: refactor it
-	structT, ok := instr.X.Type().Underlying().(*types.Pointer).Elem().(*types.Named).Underlying().(*types.Struct)
+	structT, ok := instr.X.Type().Underlying().(*gotypes.Pointer).Elem().(*gotypes.Named).Underlying().(*gotypes.Struct)
 	if !ok {
 		return interp.unsupported(state)
 	}
@@ -106,6 +112,8 @@ func (interp *Interpreter) interpretFieldAddr(state *State, instr *gossa.FieldAd
 	if err != nil {
 		return interp.unsupported(state)
 	}
+
+	interp.interpretNilDeref(state, structP)
 
 	fieldP, err := state.Memory.FieldAddr(structP, memory.FieldName(field.Name()))
 	if err != nil {
@@ -154,4 +162,30 @@ func (interp *Interpreter) interpretSliceToArrayPointer(
 	_ *gossa.SliceToArrayPointer,
 ) []*State {
 	return interp.unsupported(state)
+}
+
+func (interp *Interpreter) interpretNilDeref(state *State, ptr z3.Value) {
+	key, err := types.PtrKey(ptr)
+	if err != nil {
+		return
+	}
+
+	null, err := state.Memory.Nil(key)
+	if err != nil {
+		return
+	}
+
+	deref := state.Clone(ReasonNil)
+	deref.PC = interp.z3.Simplify(deref.PC.And(
+		ptr.(z3.Uninterpreted).Eq(null.(z3.Uninterpreted)),
+	))
+
+	if !interp.z3.IsMaybeSAT(deref.Condition()) {
+		return
+	}
+
+	interp.observer.OnTermination(event.TerminationEvent{
+		State: deref,
+		Kind:  event.TerminationPanic,
+	})
 }
