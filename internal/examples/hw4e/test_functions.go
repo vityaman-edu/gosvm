@@ -96,7 +96,29 @@ func testAliasingInt(a, b *int) {
 	*a = 1
 	*b = 2
 	if *a == *b {
-		panic("aliased")
+		panic("sat")
+	}
+}
+
+func testAliasingIntNew(a **int) {
+	b := new(1)
+	*(*a) = 2
+
+	if *(*a) == *b {
+		panic("unsat")
+	}
+}
+
+func testAliasingIntNewC(a **int, c *int) {
+	b := new(1)
+	*(*a) = 2
+
+	if *(*a) == *b {
+		panic("unsat")
+	}
+
+	if *(*a) == *c {
+		panic("sat")
 	}
 }
 
@@ -109,7 +131,7 @@ func AliasingList(n *N) {
 	n.N.V = 1
 	n.V = 2
 	if n.V == n.N.V {
-		panic("alias")
+		panic("sat")
 	}
 }
 
@@ -117,7 +139,49 @@ func AliasingListVal(n N) {
 	n.N.V = 1
 	n.V = 2
 	if n.V == n.N.V {
-		panic("alias")
+		panic("unsat")
+	}
+}
+
+func AliasingListCycle(n *N) {
+	if n.N == n {
+		panic("sat")
+	}
+}
+
+func AliasingListShared(a, b *N) {
+	a.N.V = 1
+	b.N.V = 2
+	if a.N.V == 2 {
+		panic("sat")
+	}
+}
+
+func AliasingListInternal(n *N) {
+	b := new(N)
+	b.V = 1
+	n.N.V = 2
+	if b.V == 2 {
+		panic("unsat")
+	}
+}
+
+func AliasingListStored(n *N) {
+	b := new(N)
+	n.N = b
+	n.N.V = 1
+	b.V = 2
+	if n.N.V == 2 {
+		panic("sat")
+	}
+}
+
+func AliasingParamInternal(n *N) {
+	b := new(N)
+	b.V = 1
+	n.V = 2
+	if b.V == 2 {
+		panic("unsat")
 	}
 }
 

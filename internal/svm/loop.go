@@ -4,6 +4,7 @@ import (
 	"go/token"
 	"math/rand/v2"
 
+	"github.com/ebukreev/go-z3/z3"
 	"github.com/vityaman-edu/gosvm/internal/event"
 	"github.com/vityaman-edu/gosvm/internal/expr"
 	"github.com/vityaman-edu/gosvm/internal/interpreter"
@@ -83,6 +84,20 @@ func entrypoint(function ssa.Function, solver expr.Z3) *State {
 
 		constraint := solver.SelfEqual(value)
 		entry.PC = solver.Simplify(entry.PC.And(constraint))
+
+		err = entry.Memory.Register(param.Type())
+		if err != nil {
+			panic(err)
+		}
+
+		if _, ok := value.(z3.Uninterpreted); !ok {
+			continue
+		}
+
+		err = entry.Memory.AssumeExternal(value)
+		if err != nil {
+			panic(err)
+		}
 	}
 
 	return entry

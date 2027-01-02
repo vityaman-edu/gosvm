@@ -21,6 +21,7 @@ const (
 	ReasonCall   = state.ReasonCall
 	ReasonReturn = state.ReasonReturn
 	ReasonNil    = state.ReasonNil
+	ReasonMemory = state.ReasonMemory
 )
 
 func NewLocals() state.Locals {

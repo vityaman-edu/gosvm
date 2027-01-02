@@ -65,13 +65,17 @@ func (state *State) Condition() z3.Bool {
 }
 
 func (state *State) Clone(reason Reason) *State {
+	return state.CloneWithMemory(reason, state.Memory.Clone())
+}
+
+func (state *State) CloneWithMemory(reason Reason, forked *Memory) *State {
 	return &State{
 		Parent: state,
 		Caller: state.Caller,
 		Reason: reason,
 		IP:     state.IP,
 		Locals: state.Locals.Clone(),
-		Memory: state.Memory.Clone(),
+		Memory: forked,
 		PC:     state.PC,
 	}
 }

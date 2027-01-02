@@ -55,6 +55,8 @@ func (z Z3) translateBinOpCmp(binop *gossa.BinOp, lhs, rhs z3.Value) (z3.Value, 
 		return dispatchBinOp(binop, lhs, rhs, z.translateBinOpCmpFloat)
 	case z3.Bool:
 		return dispatchBinOp(binop, lhs, rhs, z.translateBinOpCmpBool)
+	case z3.Uninterpreted:
+		return dispatchBinOp(binop, lhs, rhs, z.translateBinOpCmpUninterpreted)
 	default:
 		return nil, ssa.ErrorVf("BinOp %s has unsupported operand type %T", binop, binop.Op, lhs)
 	}
@@ -206,6 +208,19 @@ func (Z3) translateBinOpCmpBool(binop *gossa.BinOp, lhs, rhs z3.Bool) (z3.Value,
 		return nil, ssa.ErrorVf("BinOp %s is not supported for boolean operands", binop, binop.Op)
 	default:
 		return nil, ssa.ErrorVf("unknown Bool comparison BinOp %s", binop, binop.Op)
+	}
+}
+
+func (Z3) translateBinOpCmpUninterpreted(binop *gossa.BinOp, lhs, rhs z3.Uninterpreted) (z3.Value, error) {
+	switch binop.Op {
+	case token.EQL:
+		return lhs.Eq(rhs), nil
+	case token.NEQ:
+		return lhs.NE(rhs), nil
+	case token.LSS, token.LEQ, token.GTR, token.GEQ:
+		return nil, ssa.ErrorVf("BinOp %s is not supported for pointer operands", binop, binop.Op)
+	default:
+		return nil, ssa.ErrorVf("unknown pointer comparison BinOp %s", binop, binop.Op)
 	}
 }
 

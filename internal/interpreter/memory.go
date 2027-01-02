@@ -45,14 +45,14 @@ func (interp *Interpreter) interpretLoad(state *State, instr *gossa.UnOp) []*Sta
 
 	interp.interpretNilDeref(state, addr)
 
-	val, err := state.Memory.Load(addr)
+	forks, err := state.Memory.Load(addr)
 	if err != nil {
 		return interp.unsupported(state)
 	}
 
-	interp.store(state, instr, val)
-
-	return interp.next(state)
+	return interp.forked(state, forks, func(s *State, val z3.Value) {
+		interp.store(s, instr, val)
+	})
 }
 
 func (interp *Interpreter) interpretStore(state *State, instr *gossa.Store) []*State {
@@ -66,25 +66,25 @@ func (interp *Interpreter) interpretStore(state *State, instr *gossa.Store) []*S
 		return interp.unsupported(state)
 	}
 
-	interp.interpretNilDeref(state, addr)
-
 	val, err := interp.translateValue(state, instr.Val)
 	if err != nil {
 		return interp.unsupported(state)
 	}
 
-	err = state.Memory.Store(addr, val)
+	interp.interpretNilDeref(state, addr)
+
+	forks, err := state.Memory.Store(addr, val)
 	if err != nil {
 		return interp.unsupported(state)
 	}
 
-	interp.observer.OnMemoryStore(event.MemoryStoreEvent{
-		Block:    state.Block(),
-		SmtAddr:  addr,
-		SmtValue: val,
+	return interp.forked(state, forks, func(s *State, _ z3.Value) {
+		interp.observer.OnMemoryStore(event.MemoryStoreEvent{
+			Block:    s.Block(),
+			SmtAddr:  addr,
+			SmtValue: val,
+		})
 	})
-
-	return interp.next(state)
 }
 
 func (interp *Interpreter) interpretExtract(state *State, _ *gossa.Extract) []*State {
@@ -115,14 +115,14 @@ func (interp *Interpreter) interpretFieldAddr(state *State, instr *gossa.FieldAd
 
 	interp.interpretNilDeref(state, structP)
 
-	fieldP, err := state.Memory.FieldAddr(structP, memory.FieldName(field.Name()))
+	forks, err := state.Memory.FieldAddr(structP, memory.FieldName(field.Name()))
 	if err != nil {
 		return interp.unsupported(state)
 	}
 
-	interp.store(state, instr, fieldP)
-
-	return interp.next(state)
+	return interp.forked(state, forks, func(s *State, fieldP z3.Value) {
+		interp.store(s, instr, fieldP)
+	})
 }
 
 func (interp *Interpreter) interpretIndex(state *State, _ *gossa.Index) []*State {
@@ -167,12 +167,12 @@ func (interp *Interpreter) interpretSliceToArrayPointer(
 func (interp *Interpreter) interpretNilDeref(state *State, ptr z3.Value) {
 	key, err := types.PtrKey(ptr)
 	if err != nil {
-		return
+		panic(fmt.Sprintf("nil deref: got %s", err))
 	}
 
 	null, err := state.Memory.Nil(key)
 	if err != nil {
-		return
+		panic(fmt.Sprintf("nil deref: got %s", err))
 	}
 
 	deref := state.Clone(ReasonNil)
@@ -187,7 +187,9 @@ func (interp *Interpreter) interpretNilDeref(state *State, ptr z3.Value) {
 		panic(fmt.Sprintf("nil deref: expected uninterpreted nil, got %s", null.Sort()))
 	}
 
-	deref.PC = interp.z3.Simplify(deref.PC.And(lhs.Eq(rhs)))
+	isNil := lhs.Eq(rhs)
+
+	deref.PC = interp.z3.Simplify(deref.PC.And(isNil))
 
 	if !interp.z3.IsMaybeSAT(deref.Condition()) {
 		return
@@ -197,4 +199,28 @@ func (interp *Interpreter) interpretNilDeref(state *State, ptr z3.Value) {
 		State: deref,
 		Kind:  event.TerminationPanic,
 	})
+
+	state.PC = interp.z3.Simplify(state.PC.And(isNil.Not()))
+}
+
+func (interp *Interpreter) forked(
+	state *State,
+	forks memory.Forks,
+	act func(*State, z3.Value),
+) []*State {
+	nexts := make([]*State, 0, len(forks))
+
+	for _, fork := range forks {
+		forked := state.CloneWithMemory(ReasonMemory, fork.Memory)
+
+		if !interp.z3.IsMaybeSAT(forked.Condition()) {
+			continue
+		}
+
+		act(forked, fork.Value)
+
+		nexts = append(nexts, interp.next(forked)...)
+	}
+
+	return nexts
 }

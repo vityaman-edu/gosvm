@@ -11,6 +11,7 @@ const (
 	ReasonCall
 	ReasonReturn
 	ReasonNil
+	ReasonMemory
 )
 
 func (r Reason) String() string {
@@ -31,7 +32,9 @@ func (r Reason) String() string {
 		return "[return]"
 	case ReasonNil:
 		return "[nil   ]"
-	default:
-		panic("unsupported reason")
+	case ReasonMemory:
+		return "[memory]"
 	}
+
+	panic("unsupported reason")
 }
