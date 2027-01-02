@@ -30,7 +30,6 @@ func (bank *Bank) registerPointer(typ *gotypes.Pointer, key types.Key) error {
 	}
 
 	bank.nils[key] = null
-	bank.nonNils[key] = make(map[uint64]z3.Value)
 
 	sort := bank.z3.Ctx.ArraySort(dom, codom)
 

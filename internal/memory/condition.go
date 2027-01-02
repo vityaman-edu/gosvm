@@ -14,12 +14,6 @@ func (bank *Bank) Condition() z3.Bool {
 		condition = condition.And(bank.z3.Ctx.Distinct(distincts...))
 	}
 
-	for key, ptrs := range bank.nonNils {
-		for _, ptr := range ptrs {
-			condition = condition.And(bank.z3.Ctx.Distinct(ptr, bank.nils[key]))
-		}
-	}
-
 	return condition
 }
 
@@ -84,7 +78,11 @@ func (bank *Bank) assumeExternal(ptr z3.Value, external bool) error {
 	return bank.assume(fact)
 }
 
-func (bank *Bank) assumeNonNil(ptr z3.Value, key types.Key) {
-	id := ptr.AsAST().ID()
-	bank.nonNils[key][id] = ptr
+func (bank *Bank) assumeNonNil(ptr z3.Value, key types.Key) error {
+	null, ok := bank.nils[key]
+	if !ok {
+		return fmt.Errorf("assume non nil: %w %s", ErrNoNilForType, key)
+	}
+
+	return bank.assume(bank.z3.Ctx.Distinct(ptr, null))
 }

@@ -30,7 +30,6 @@ func (bank *Bank) registerStruct(typ *gotypes.Struct, key types.Key) error {
 	}
 
 	bank.nils[key] = null
-	bank.nonNils[key] = make(map[uint64]z3.Value)
 
 	fields := make(map[FieldName]z3.Array)
 

@@ -16,7 +16,6 @@ type Bank struct {
 	z3 *types.Z3
 
 	nils    map[types.Key]z3.Value
-	nonNils map[types.Key]map[uint64]z3.Value // TODO: migrate to assume and pc
 	freshes map[types.Key][]z3.Value
 
 	segments   map[types.Key]z3.Array               // array : ptr_<key> -> <key>
@@ -50,8 +49,8 @@ func New(solver *types.Z3) *Bank {
 	return &Bank{
 		z3: solver,
 
-		nils:    make(map[types.Key]z3.Value),
-		nonNils: make(map[types.Key]map[uint64]z3.Value),
+		nils: make(map[types.Key]z3.Value),
+
 		freshes: make(map[types.Key][]z3.Value),
 
 		segments:   make(map[types.Key]z3.Array),
@@ -74,14 +73,7 @@ func (bank *Bank) Clone() *Bank {
 		z3: bank.z3,
 
 		nils: maps.Clone(bank.nils),
-		nonNils: func() map[types.Key]map[uint64]z3.Value {
-			xs := make(map[types.Key]map[uint64]z3.Value, len(bank.nonNils))
-			for k, v := range bank.nonNils {
-				xs[k] = maps.Clone(v)
-			}
 
-			return xs
-		}(),
 		freshes: func() map[types.Key][]z3.Value {
 			xs := make(map[types.Key][]z3.Value, len(bank.freshes))
 			for k, v := range bank.freshes {
@@ -170,7 +162,10 @@ func (bank *Bank) Load(ptr z3.Value) (Forks, error) {
 		return nil, fmt.Errorf("load: %w %s", ErrNoTypeFor, key)
 	}
 
-	bank.assumeNonNil(ptr, key)
+	err = bank.assumeNonNil(ptr, key)
+	if err != nil {
+		return nil, err
+	}
 
 	forks, err := bank.split(ptr, key)
 	if err != nil {
@@ -191,7 +186,10 @@ func (bank *Bank) Store(ptr, val z3.Value) (Forks, error) {
 		return nil, fmt.Errorf("store: %w %s", ErrNoTypeFor, key)
 	}
 
-	bank.assumeNonNil(ptr, key)
+	err = bank.assumeNonNil(ptr, key)
+	if err != nil {
+		return nil, err
+	}
 
 	forks, err := bank.split(ptr, key)
 	if err != nil {
@@ -207,7 +205,10 @@ func (bank *Bank) FieldAddr(ptr z3.Value, field FieldName) (Forks, error) {
 		return nil, err
 	}
 
-	bank.assumeNonNil(ptr, key)
+	err = bank.assumeNonNil(ptr, key)
+	if err != nil {
+		return nil, err
+	}
 
 	forks, err := bank.split(ptr, key)
 	if err != nil {
