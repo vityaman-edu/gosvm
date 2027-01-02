@@ -5,7 +5,6 @@ import (
 	"strconv"
 
 	"github.com/ebukreev/go-z3/z3"
-	"github.com/vityaman-edu/gosvm/internal/types"
 )
 
 func goLiteral(value z3.Value) string {
@@ -28,14 +27,6 @@ func goLiteral(value z3.Value) string {
 
 	case z3.Float:
 		return goFloatLiteral(value)
-
-	case z3.Uninterpreted:
-		key, err := types.KeyPtr(value.Sort())
-		if err != nil {
-			panic(err)
-		}
-
-		panic(fmt.Sprintf("unsupported value key %s", key))
 
 	default:
 		panic(fmt.Sprintf("unsupported value sort %s", value.Sort()))

@@ -24,6 +24,7 @@ type TestSuite struct {
 
 type TestCase struct {
 	Args        []Argument
+	Setup       []string
 	PanicSafety TestPanicSafety
 }
 

@@ -43,6 +43,7 @@ var (
 	ErrUnregisteredType   = errors.New("unregistered type")
 	ErrUnexpectedTypeKey  = errors.New("unexpected type key in bank")
 	ErrUnexpectedValue    = errors.New("unexpected value in bank")
+	ErrInternalReference  = errors.New("touched reference to internal memory")
 )
 
 func New(solver *types.Z3) *Bank {
@@ -83,20 +84,13 @@ func (bank *Bank) Clone() *Bank {
 			return xs
 		}(),
 
-		segments: maps.Clone(bank.segments),
-		fields: func() map[types.Key]map[FieldName]z3.Array {
-			xs := make(map[types.Key]map[FieldName]z3.Array, len(bank.fields))
-			for k, v := range bank.fields {
-				xs[k] = maps.Clone(v)
-			}
-
-			return xs
-		}(),
+		segments:   maps.Clone(bank.segments),
+		fields:     cloneFields(bank.fields),
 		isLazy:     maps.Clone(bank.isLazy),
 		isExternal: maps.Clone(bank.isExternal),
 
 		entrySegments: bank.entrySegments,
-		entryFields:   bank.entryFields,
+		entryFields:   cloneFields(bank.entryFields),
 
 		typs: maps.Clone(bank.typs),
 		keys: func() typeutil.Map {
@@ -233,6 +227,16 @@ func (bank *Bank) EntryField(key types.Key, field FieldName) (z3.Array, bool) {
 	arr, hasField := fields[field]
 
 	return arr, hasField
+}
+
+func cloneFields(xs map[types.Key]map[FieldName]z3.Array) map[types.Key]map[FieldName]z3.Array {
+	clone := make(map[types.Key]map[FieldName]z3.Array, len(xs))
+
+	for key, fields := range xs {
+		clone[key] = maps.Clone(fields)
+	}
+
+	return clone
 }
 
 func (fork Fork) load(typ gotypes.Type, key types.Key, ptr z3.Value) (Forks, error) {

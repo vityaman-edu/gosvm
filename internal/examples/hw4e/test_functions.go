@@ -127,7 +127,7 @@ type N struct {
 	N *N
 }
 
-func AliasingList(n *N) {
+func testAliasingList(n *N) {
 	n.N.V = 1
 	n.V = 2
 	if n.V == n.N.V {
@@ -135,7 +135,7 @@ func AliasingList(n *N) {
 	}
 }
 
-func AliasingListVal(n N) {
+func testAliasingListVal(n N) {
 	n.N.V = 1
 	n.V = 2
 	if n.V == n.N.V {
@@ -143,13 +143,13 @@ func AliasingListVal(n N) {
 	}
 }
 
-func AliasingListCycle(n *N) {
+func testAliasingListCycle(n *N) {
 	if n.N == n {
 		panic("sat")
 	}
 }
 
-func AliasingListShared(a, b *N) {
+func testAliasingListShared(a, b *N) {
 	a.N.V = 1
 	b.N.V = 2
 	if a.N.V == 2 {
@@ -157,7 +157,7 @@ func AliasingListShared(a, b *N) {
 	}
 }
 
-func AliasingListInternal(n *N) {
+func testAliasingListInternal(n *N) {
 	b := new(N)
 	b.V = 1
 	n.N.V = 2
@@ -166,7 +166,7 @@ func AliasingListInternal(n *N) {
 	}
 }
 
-func AliasingListStored(n *N) {
+func testAliasingListStored(n *N) {
 	b := new(N)
 	n.N = b
 	n.N.V = 1
@@ -176,7 +176,7 @@ func AliasingListStored(n *N) {
 	}
 }
 
-func AliasingParamInternal(n *N) {
+func testAliasingParamInternal(n *N) {
 	b := new(N)
 	b.V = 1
 	n.V = 2

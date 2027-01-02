@@ -4,6 +4,8 @@ import (
 	"go/token"
 	"math/rand/v2"
 
+	gotypes "go/types"
+
 	"github.com/ebukreev/go-z3/z3"
 	"github.com/vityaman-edu/gosvm/internal/event"
 	"github.com/vityaman-edu/gosvm/internal/expr"
@@ -14,6 +16,7 @@ import (
 	"github.com/vityaman-edu/gosvm/internal/state"
 	"github.com/vityaman-edu/gosvm/internal/types"
 	"github.com/vityaman-edu/gosvm/internal/ut"
+	gossa "golang.org/x/tools/go/ssa"
 )
 
 type loopInput struct {
@@ -39,7 +42,9 @@ func loop(input loopInput) ut.TestSuite {
 	inner := scheduler.NewEisenhower(scheduler.NewRandom[*State](rand.NewPCG(input.Seed, 0)))
 	sched := scheduler.NewLimited(input.Limit, inner)
 
-	sched.Submit(entrypoint(input.Function, solver))
+	for _, entry := range entrypoint(input.Function, solver) {
+		sched.Submit(entry)
+	}
 
 	interp := interpreter.New(solver, observer)
 
@@ -71,8 +76,10 @@ func loop(input loopInput) ut.TestSuite {
 	return testing.Suite
 }
 
-func entrypoint(function ssa.Function, solver expr.Z3) *State {
+func entrypoint(function ssa.Function, solver expr.Z3) []*State {
 	entry := state.Entrypoint(function.Entry(), solver.Z3)
+
+	var byValue []*gossa.Parameter
 
 	for _, param := range function.Go.Params {
 		value, err := solver.TranslateValue(param, entry.Locals)
@@ -98,9 +105,41 @@ func entrypoint(function ssa.Function, solver expr.Z3) *State {
 		if err != nil {
 			panic(err)
 		}
+
+		if _, ok := param.Type().Underlying().(*gotypes.Struct); ok {
+			byValue = append(byValue, param)
+		}
 	}
 
-	return entry
+	states := []*state.State{entry}
+
+	for _, param := range byValue {
+		states = cloneParam(states, param)
+	}
+
+	return states
+}
+
+func cloneParam(states []*state.State, param *gossa.Parameter) []*state.State {
+	cloned := make([]*state.State, 0, len(states))
+
+	for _, entry := range states {
+		src, _ := entry.Locals.Get(param)
+
+		forks, err := entry.Memory.Copy(param.Type(), src)
+		if err != nil {
+			panic(err)
+		}
+
+		for _, fork := range forks {
+			forked := entry.CloneWithMemory(state.ReasonMemory, fork.Memory)
+			forked.Locals.Set(param, fork.Value)
+
+			cloned = append(cloned, forked)
+		}
+	}
+
+	return cloned
 }
 
 func newZ3(input *loopInput) *smt.Z3 {

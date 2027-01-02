@@ -1,8 +1,11 @@
 package ut
 
 import (
+	"fmt"
+
 	"github.com/vityaman-edu/gosvm/internal/event"
 	"github.com/vityaman-edu/gosvm/internal/smt"
+	"github.com/vityaman-edu/gosvm/internal/state"
 )
 
 type UTObserver struct {
@@ -50,23 +53,49 @@ func (o *UTObserver) OnSsaInstr(_ event.SsaInstrEvent) {
 }
 
 func (o *UTObserver) OnSAT(sat smt.Sat, term event.TerminationEvent) {
-	test := TestCase{Args: nil, PanicSafety: panicSafety(term.Kind)}
+	test := TestCase{
+		Args:        []Argument{},
+		Setup:       []string{},
+		PanicSafety: panicSafety(term.Kind),
+	}
+
+	recon := newReconstructor(sat.Model, term.State.Memory)
+
+	entry := root(term.State)
 
 	for _, param := range o.Suite.Function.Go.Params {
-		z3v, ok := term.State.Locals.Get(param)
+		z3v, ok := entry.Locals.Get(param)
 		if !ok {
 			continue
 		}
 
-		v := sat.Model.Eval(z3v, true /*completion*/)
+		value, err := recon.Value(param.Type(), z3v)
+		if err != nil {
+			panic(fmt.Sprintf(
+				"reconstruct %s param %s: %s",
+				o.Suite.Function.Go.Name(),
+				param.Name(),
+				err,
+			))
+		}
 
 		test.Args = append(test.Args, Argument{
 			Name:  param.Name(),
-			Value: goLiteral(v),
+			Value: value,
 		})
 	}
 
+	test.Setup = recon.setup
+
 	o.Suite.Cases = append(o.Suite.Cases, test)
+}
+
+func root(s *state.State) *state.State {
+	for s.Parent != nil {
+		s = s.Parent
+	}
+
+	return s
 }
 
 func panicSafety(kind event.TerminationKind) TestPanicSafety {

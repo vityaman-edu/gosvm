@@ -88,6 +88,7 @@ func (bank *Bank) allocateLazyStruct(typ *gotypes.Struct, key types.Key) (z3.Val
 	receiver := bank.allocatePtr("lazy", key)
 
 	fields := bank.fields[key]
+	entry := bank.entryFields[key]
 
 	for field := range typ.Fields() {
 		typ := field.Type()
@@ -106,6 +107,7 @@ func (bank *Bank) allocateLazyStruct(typ *gotypes.Struct, key types.Key) (z3.Val
 
 		// exception unsafe, unlucky :o)
 		fields[name] = fields[name].Store(receiver, ptr)
+		entry[name] = entry[name].Store(receiver, ptr)
 	}
 
 	err := bank.deriveExternalStruct(typ, receiver, key)

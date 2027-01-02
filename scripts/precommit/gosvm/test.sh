@@ -88,8 +88,21 @@ run internal/examples/hw4e << 'EOF'
   testLocalVal
   testLocalPtr
   testLocalEsc
+  testSomeoneInitValNil
+  testSomeoneInitValImm
+  testSomeoneInitPtrImm
   testNilDereference
   testPreserveMemoryOnReturn
+  testAliasingInt
+  testAliasingIntNew
+  testAliasingIntNewC
+  testAliasingList
+  testAliasingListVal
+  testAliasingListCycle
+  testAliasingListShared
+  testAliasingListInternal
+  testAliasingListStored
+  testAliasingParamInternal
 EOF
 
 run internal/examples/regression << 'EOF'

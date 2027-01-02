@@ -55,7 +55,7 @@ func (bank *Bank) allocatePointer(typ *gotypes.Pointer, key types.Key) (z3.Value
 		return nil, err
 	}
 
-	err = bank.storeZero(ptr, null)
+	err = bank.storeEager(ptr, null)
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +119,7 @@ func (bank *Bank) allocateExternalPtr(key types.Key) (z3.Value, error) {
 	return ptr, nil
 }
 
-func (bank *Bank) storeZero(ptr, val z3.Value) error {
+func (bank *Bank) storeEager(ptr, val z3.Value) error {
 	key, err := types.PtrKey(ptr)
 	if err != nil {
 		return err

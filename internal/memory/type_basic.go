@@ -53,7 +53,7 @@ func (bank *Bank) allocateBasic(typ *gotypes.Basic, key types.Key) (z3.Value, er
 		return nil, err
 	}
 
-	err = bank.storeZero(ptr, zero)
+	err = bank.storeEager(ptr, zero)
 	if err != nil {
 		return nil, err
 	}

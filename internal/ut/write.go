@@ -55,8 +55,13 @@ func (f TestFile) writeFile(buf *bytes.Buffer) {
 func (f TestFile) needsMath() bool {
 	for _, suite := range f.Suites {
 		for _, testCase := range suite.Cases {
+			lines := testCase.Setup
 			for _, arg := range testCase.Args {
-				if strings.HasPrefix(arg.Value, "math.") {
+				lines = append(lines, arg.Value)
+			}
+
+			for _, line := range lines {
+				if strings.Contains(line, "math.") {
 					return true
 				}
 			}
@@ -132,13 +137,17 @@ func (p TestSuite) writeCase(buf *bytes.Buffer, testCase TestCase) {
 
 	fmt.Fprintf(buf, "t.Run(%q, func(%s *testing.T) {\n", p.caseName(testCase), testCase.param())
 
+	for _, line := range testCase.Setup {
+		fmt.Fprintln(buf, line)
+	}
+
 	for _, param := range function.Params {
 		arg, ok := testCase.arg(param.Name())
 		if !ok {
 			panic(fmt.Sprintf("test case has no value for parameter %q", param.Name()))
 		}
 
-		fmt.Fprintf(buf, "var %s %s = %s\n", param.Name(), param.Type().String(), arg.Value)
+		fmt.Fprintf(buf, "var %s %s = %s\n", param.Name(), goType(param.Type()), arg.Value)
 	}
 
 	switch testCase.PanicSafety {

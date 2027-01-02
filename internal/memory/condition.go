@@ -45,6 +45,56 @@ func (bank *Bank) external(ptr z3.Value) (z3.Bool, error) {
 	return isExternal, nil
 }
 
+type EntryState uint8
+
+const (
+	EntryUntouched EntryState = iota
+	EntryExternal
+)
+
+func (bank *Bank) Entry(ptr z3.Value, model *z3.Model) (EntryState, error) {
+	isLazy, err := bank.lazy(ptr)
+	if err != nil {
+		return 0, err
+	}
+
+	untouched, err := bank.holds(isLazy, model)
+	if err != nil {
+		return 0, err
+	}
+
+	if untouched {
+		return EntryUntouched, nil
+	}
+
+	isExternal, err := bank.external(ptr)
+	if err != nil {
+		return 0, err
+	}
+
+	external, err := bank.holds(isExternal, model)
+	if err != nil {
+		return 0, err
+	}
+
+	if !external {
+		return 0, fmt.Errorf("%w: %s", ErrInternalReference, ptr)
+	}
+
+	return EntryExternal, nil
+}
+
+func (bank *Bank) holds(fact z3.Value, model *z3.Model) (bool, error) {
+	flag, ok := model.Eval(fact, true /*completion*/).(z3.Bool)
+	if !ok {
+		return false, fmt.Errorf("holds: %w, expected bool, got %s", ErrUnexpectedValue, fact.Sort())
+	}
+
+	value, literal := flag.AsBool()
+
+	return literal && value, nil
+}
+
 func (bank *Bank) assume(fact z3.Bool) error {
 	bank.pc = bank.z3.Simplify(bank.pc.And(fact))
 
